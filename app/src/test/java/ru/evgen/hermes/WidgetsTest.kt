@@ -118,4 +118,37 @@ class WidgetsTest {
         assertEquals(0, Widgets.kanban("{}").total)
         assertEquals(0L, Widgets.todayUsage("").inputTokens)
     }
+
+    @Test
+    fun `balance reads the plugin answer`() {
+        val raw = """{"ok":true,"provider":"plusvibe","balance":285.28,
+            "currency":"RUB","fetched_at":1795891961,"cached":false}"""
+        val b = Widgets.balance(raw)
+        assertTrue(b.ok)
+        assertEquals(285.28, b.amount, 0.001)
+        assertEquals("RUB", b.currency)
+        assertEquals(1795891961L, b.fetchedAt)
+        assertEquals("285,28 ₽", Widgets.money(b.amount, b.currency))
+    }
+
+    @Test
+    fun `a failed balance carries its reason instead of a zero`() {
+        val b = Widgets.balance("""{"ok":false,"error":"не настроен ключ PLUSVIBE_API_KEY"}""")
+        assertFalse(b.ok)
+        assertEquals(0.0, b.amount, 0.001)
+        assertTrue(b.error.startsWith("не настроен"))
+    }
+
+    @Test
+    fun `balance of a non-ruble currency keeps its own symbol`() {
+        assertEquals("12,50 USD", Widgets.money(12.5, "USD"))
+        assertEquals("7,00 ₽", Widgets.money(7.0, "RUR"))
+    }
+
+    @Test
+    fun `a missing balance answer is an error, not a zero balance`() {
+        val b = Widgets.balance(null)
+        assertFalse(b.ok)
+        assertTrue(b.error.isNotEmpty())
+    }
 }

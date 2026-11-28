@@ -50,6 +50,22 @@ object Widgets {
         val sessions: Int = 0
     )
 
+    /**
+     * Provider balance, from the host's `hermes-balance` plugin.
+     *
+     * The key that reads it can spend money, so it stays on the host and the phone asks
+     * the plugin. `ok = false` means the plugin answered but could not read the balance
+     * (no key, provider down) — that is shown as a reason, not as zero rubles.
+     */
+    data class Balance(
+        val ok: Boolean = false,
+        val amount: Double = 0.0,
+        val currency: String = "RUB",
+        val fetchedAt: Long = 0,
+        val error: String = "",
+        val cached: Boolean = false
+    )
+
     /** Board counters. The endpoint reports only statuses that have rows. */
     data class Kanban(
         val byStatus: Map<String, Int> = emptyMap(),
@@ -139,6 +155,18 @@ object Widgets {
         return Kanban(byStatus, oldest)
     }
 
+    fun balance(raw: String?): Balance {
+        val o = obj(raw) ?: return Balance(error = "нет ответа")
+        return Balance(
+            ok = o.optBoolean("ok"),
+            amount = o.optDouble("balance", 0.0),
+            currency = o.optString("currency").ifEmpty { "RUB" },
+            fetchedAt = o.optLong("fetched_at", 0L),
+            error = o.optString("error"),
+            cached = o.optBoolean("cached")
+        )
+    }
+
     private fun obj(raw: String?): JSONObject? {
         if (raw.isNullOrBlank()) return null
         return runCatching { JSONObject(raw) }.getOrNull()
@@ -157,6 +185,19 @@ object Widgets {
     /** Percent as a whole number, or «—» when unknown. */
     fun percent(value: Double): String =
         if (value < 0) "—" else value.toInt().toString() + "%"
+
+    /**
+     * Money with kopecks: «285,28 ₽».
+     *
+     * Unlike [Prices.money], which drops the cents above a hundred because a bill of
+     * «285 ₽» reads fine, a balance is a number the user watches against a top-up — the
+     * kopecks are the interesting part.
+     */
+    fun money(value: Double, currency: String = "RUB"): String {
+        val sign = if (currency.equals("RUB", true) || currency.equals("RUR", true)) "₽" else currency
+        val text = String.format(java.util.Locale.US, "%.2f", value).replace('.', ',')
+        return "$text $sign"
+    }
 
     /** «18.3M» — token counts do not fit in a tile. */
     fun tokens(value: Long): String = when {

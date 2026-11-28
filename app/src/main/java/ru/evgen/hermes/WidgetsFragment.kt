@@ -58,6 +58,9 @@ class WidgetsFragment : Fragment(R.layout.fragment_widgets) {
     private var total = -1
     private var running = -1
     private var update: UpdateChecker.Info? = null
+    private var balance: Widgets.Balance? = null
+    /** The balance plugin is optional: when it is not installed, the tile is absent. */
+    private var balanceAvailable = false
     private var cachedModel: String? = null
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -125,6 +128,7 @@ class WidgetsFragment : Fragment(R.layout.fragment_widgets) {
         val today: Widgets.Usage? = null,
         val week: Widgets.Usage? = null,
         val kanban: Widgets.Kanban? = null,
+        val balance: Widgets.Balance? = null,
         val update: UpdateChecker.Info? = null,
         val offline: Boolean = false
     )
@@ -162,6 +166,12 @@ class WidgetsFragment : Fragment(R.layout.fragment_widgets) {
             today = Widgets.todayUsage(body("/api/analytics/usage?days=2")),
             week = Widgets.sumUsage(body("/api/analytics/usage?days=7")),
             kanban = Widgets.kanban(body("/api/plugins/kanban/stats")),
+            // 404 = the plugin is not installed on this host; that is a normal answer,
+            // not a failure, and the tile simply does not appear.
+            balance = run {
+                val (code, raw) = api.getWithStatus("/api/plugins/hermes-balance/balance")
+                if (code in 200..299) Widgets.balance(raw) else null
+            },
             update = info,
             offline = offline && sessions == null
         )
@@ -173,6 +183,14 @@ class WidgetsFragment : Fragment(R.layout.fragment_widgets) {
         s.today?.takeIf { it.apiCalls > 0 || it.inputTokens > 0 }?.let { today = it }
         s.week?.takeIf { it.apiCalls > 0 }?.let { week = it }
         s.kanban?.takeIf { it.total > 0 }?.let { kanban = it }
+        if (s.balance != null) {
+            balance = s.balance
+            balanceAvailable = true
+        } else if (s.sessions != null) {
+            // The snapshot only reaches here with sessions loaded; a missing balance then
+            // means the plugin is absent, so stop reserving a slot for it.
+            balanceAvailable = false
+        }
         s.update?.let { update = it }
         s.sessions?.let { rows ->
             total = rows.size
@@ -210,24 +228,36 @@ class WidgetsFragment : Fragment(R.layout.fragment_widgets) {
             )
         }
 
-        row(
-            tile(
-                "Сеансы",
-                when {
-                    unread < 0 -> "…"
-                    unread > 0 -> "$unread новых"
-                    else -> "всё прочитано"
-                },
-                buildString {
-                    if (total >= 0) append("всего $total")
-                    if (running > 0) {
-                        if (isNotEmpty()) append(" · ")
-                        append("идёт $running")
-                    }
+        val sessionsTile = tile(
+            "Сеансы",
+            when {
+                unread < 0 -> "…"
+                unread > 0 -> "$unread новых"
+                else -> "всё прочитано"
+            },
+            buildString {
+                if (total >= 0) append("всего $total")
+                if (running > 0) {
+                    if (isNotEmpty()) append(" · ")
+                    append("идёт $running")
                 }
-            ) { (activity as? MainActivity)?.openSessionsPage() },
+            }
+        ) { (activity as? MainActivity)?.openSessionsPage() }
+
+        if (balanceAvailable) {
+            row(sessionsTile, balanceTile())
+        } else {
+            row(sessionsTile)
+        }
+
+        row(
             tile("Расходы сегодня", money(), usageSub()) {
                 startActivity(Intent(requireContext(), ExpensesActivity::class.java))
+            },
+            tile("Канбан", kanbanValue(), kanbanSub()) {
+                startActivity(
+                    Intent(requireContext(), ru.evgen.hermes.kanban.KanbanBoardActivity::class.java)
+                )
             }
         )
 
@@ -248,11 +278,6 @@ class WidgetsFragment : Fragment(R.layout.fragment_widgets) {
         )
 
         row(
-            tile("Канбан", kanbanValue(), kanbanSub()) {
-                startActivity(
-                    Intent(requireContext(), ru.evgen.hermes.kanban.KanbanBoardActivity::class.java)
-                )
-            },
             tile(
                 "Фоновые уведомления",
                 if (WatchPrefs.enabled(requireContext())) "вкл" else "выкл",
@@ -274,6 +299,44 @@ class WidgetsFragment : Fragment(R.layout.fragment_widgets) {
             SimpleDateFormat("HH:mm", Locale.US).format(Date(lastLoadedAt))
         } else ""
     }
+
+    private fun balanceTile(): Tile {
+        val b = balance
+        val value = when {
+            b == null -> "…"
+            b.ok -> Widgets.money(b.amount, b.currency)
+            else -> "—"
+        }
+        val sub = when {
+            b == null -> "читаю с хоста"
+            b.ok -> "PlusVibe · " + clock(b.fetchedAt)
+            else -> b.error.ifBlank { "не удалось прочитать" }
+        }
+        return tile("Баланс", value, sub) { showBalance() }
+    }
+
+    private fun showBalance() {
+        val b = balance ?: return
+        val text = if (!b.ok) {
+            "Баланс не прочитан: " + b.error.ifBlank { "причина неизвестна" } +
+                "\n\nКлюч провайдера хранится на хосте, приложение его не видит."
+        } else {
+            buildString {
+                append("провайдер: PlusVibe\n")
+                append("баланс: ").append(Widgets.money(b.amount, b.currency)).append('\n')
+                append("обновлён: ").append(clock(b.fetchedAt))
+                if (b.cached) append(" (из кэша хоста)")
+            }
+        }
+        AlertDialog.Builder(requireContext())
+            .setTitle("Баланс")
+            .setMessage(text)
+            .setPositiveButton(R.string.close, null)
+            .show()
+    }
+
+    private fun clock(seconds: Long): String =
+        if (seconds <= 0) "—" else SimpleDateFormat("HH:mm", Locale.US).format(Date(seconds * 1000))
 
     private fun money(): String {
         val u = today ?: return "…"
