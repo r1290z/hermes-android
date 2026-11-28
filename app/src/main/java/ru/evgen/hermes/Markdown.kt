@@ -44,6 +44,12 @@ object Markdown {
 
         while (i < lines.size) {
             val line = lines[i]
+            // Every branch below must advance `i`. A branch that forgot to took the
+            // app down with a frozen UI thread and an empty crash log, so the
+            // invariant is enforced here instead of trusted: if a future block
+            // matches a line and leaves the index alone, emit the line as text and
+            // move on rather than spin forever.
+            val before = i
 
             // Fenced code first: everything inside is literal.
             val fence = fenceOf(line)
@@ -154,19 +160,40 @@ object Markdown {
             }
 
             // Paragraph: consume until a blank line or the start of another block.
+            //
+            // The `count < 2` guard is what keeps a table row out of a paragraph,
+            // but on its own it can consume NOTHING: a line with two pipes that is
+            // not a table (no `|---|` row under it) matched no branch above and was
+            // rejected here too, so `i` never advanced and this `while` spun
+            // forever. `parse` runs inside `bind()`, i.e. on the UI thread, so the
+            // symptom was not an exception but a frozen screen and a process killed
+            // by ANR — which is why the phone's crash log stayed empty. Any line
+            // that reached this point is a paragraph by elimination; take it.
             val para = StringBuilder()
             while (i < lines.size && lines[i].isNotBlank() &&
                 fenceOf(lines[i]) == null &&
                 !lines[i].trimStart().startsWith(">") &&
                 Regex("^#{1,6}\\s").find(lines[i]) == null &&
                 Regex("^\\s*([-*+]|\\d+[.)])\\s+").find(lines[i]) == null &&
-                lines[i].count { it == '|' } < 2
+                // `para.isEmpty()` is the progress guarantee: the first line is
+                // always taken, so this loop can never end without advancing `i`.
+                // The pipe count only decides whether a FOLLOWING line joins the
+                // paragraph, which is what kept stray table rows from being folded
+                // into the surrounding text.
+                (para.isEmpty() || lines[i].count { it == '|' } < 2)
             ) {
                 if (para.isNotEmpty()) para.append('\n')
                 para.append(lines[i])
                 i++
             }
             if (para.isNotEmpty()) blocks += Block.Paragraph(para.toString())
+
+            if (i == before) {
+                // Unreachable today; here so a new branch cannot reintroduce the
+                // hang. Cheap: one integer compare per block.
+                blocks += Block.Paragraph(line)
+                i++
+            }
         }
         return blocks
     }
