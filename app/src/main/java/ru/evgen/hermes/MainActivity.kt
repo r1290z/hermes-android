@@ -54,6 +54,7 @@ class MainActivity : FragmentActivity(), SessionsFragment.Host, ChatFragment.Hos
         dots = listOf(findViewById(R.id.dot0), findViewById(R.id.dot1), findViewById(R.id.dot2))
         pager.adapter = PageAdapter()
         pager.isUserInputEnabled = true
+        clearLegacyProjectFilter()
         pager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
             override fun onPageSelected(position: Int) = renderDots(position)
         })
@@ -134,11 +135,11 @@ class MainActivity : FragmentActivity(), SessionsFragment.Host, ChatFragment.Hos
 
     // ── Swipe shell ───────────────────────────────────────────────────────────
 
-    /** Pages: 0 = projects, 1 = sessions, 2 = chat. */
+    /** Pages: 0 = widgets, 1 = sessions, 2 = chat. */
     private inner class PageAdapter : FragmentStateAdapter(this@MainActivity) {
         override fun getItemCount() = 3
         override fun createFragment(position: Int): Fragment = when (position) {
-            0 -> ProjectsFragment()
+            0 -> WidgetsFragment()
             1 -> SessionsFragment()
             else -> ChatFragment()
         }
@@ -210,21 +211,29 @@ class MainActivity : FragmentActivity(), SessionsFragment.Host, ChatFragment.Hos
         return id to title
     }
 
-    /** Called from page 0: pick the project filter and show the sessions. */
-    fun openProject(project: Project?) {
-        sessionsFragment()?.applyProject(project)
-        // The filter lives in the shared ViewModel: it survives the fragment
-        // not being created yet (first tap right after launch) and recreation.
-        ViewModelProvider(this)[ProjectFilterModel::class.java].selected = project
+    /**
+     * The projects page is gone — page 0 is the widgets page now.
+     *
+     * Its only job was setting a session filter, and the filter was a whole page for a
+     * rarely used dropdown. The filter state still exists (the sessions page's banner
+     * reads it), so it is cleared once at startup: otherwise a filter left over from
+     * an older build would hide sessions with no visible way to undo it.
+     */
+    private fun clearLegacyProjectFilter() {
+        ViewModelProvider(this)[ProjectFilterModel::class.java].selected = null
+    }
+
+    /** A widget tile asked for the sessions list. */
+    fun openSessionsPage() {
         pager.currentItem = 1
     }
 
-    /** Page 0 highlights the selected row; when the filter was reset from the
-     *  sessions page banner, the highlight must drop. */
-    fun syncProjectSelection() {
-        supportFragmentManager.fragments.filterIsInstance<ProjectsFragment>()
-            .forEach { it.syncSelection() }
-    }
+    /** A widget tile asked for the «…» menu (same sheet the toolbar opens). */
+    fun openMoreMenu() = showMore()
+
+    /** A widget tile found an update; the normal install flow takes it from here. */
+    fun offerUpdate(info: UpdateChecker.Info) =
+        UpdateChecker.offer(this, info, currentVersion())
 
     private fun sessionsFragment(): SessionsFragment? =
         supportFragmentManager.fragments.filterIsInstance<SessionsFragment>().firstOrNull()
@@ -237,7 +246,7 @@ class MainActivity : FragmentActivity(), SessionsFragment.Host, ChatFragment.Hos
         }
     }
 
-    /** Back from page 1 goes to page 0 (projects), not out of the app. */
+    /** Back from page 1 or 2 goes to page 0 (widgets), not out of the app. */
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         if (::pager.isInitialized && pager.currentItem != 0) {

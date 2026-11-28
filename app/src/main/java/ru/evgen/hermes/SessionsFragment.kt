@@ -128,9 +128,9 @@ class SessionsFragment : Fragment(R.layout.fragment_sessions) {
         projectBanner = view.findViewById(R.id.projectFilter)
         projectLabel = view.findViewById(R.id.projectFilterLabel)
         view.findViewById<View>(R.id.projectFilterReset).setOnClickListener {
+            // Page 0 no longer shows a project list, so there is no highlight to
+            // drop — clearing the filter is all this button has to do now.
             applyProject(null)
-            // The highlight on page 0 must drop too.
-            (activity as? MainActivity)?.syncProjectSelection()
         }
         renderProjectBanner()
 
@@ -320,7 +320,7 @@ class SessionsFragment : Fragment(R.layout.fragment_sessions) {
         if (project == null) {
             banner.visibility = View.GONE
         } else {
-            projectLabel?.text = getString(R.string.projects) + ": " + project.label
+            projectLabel?.text = "Проект: " + project.label
             banner.visibility = View.VISIBLE
         }
     }

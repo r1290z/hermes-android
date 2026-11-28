@@ -1,0 +1,437 @@
+package ru.evgen.hermes
+
+import android.app.AlertDialog
+import android.content.Intent
+import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import androidx.fragment.app.Fragment
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/**
+ * Page 0 of the swipe shell: the widgets.
+ *
+ * This replaces the projects page. The projects page existed to set a session filter,
+ * and the filter was the only thing it could do — a whole page for a rarely used
+ * dropdown. The widgets page answers the question actually asked when the app is
+ * opened: what is happening right now.
+ *
+ * Every tile reads an endpoint the desktop dashboard uses, so the numbers are the
+ * server's own. Tapping a tile goes where the number lives: sessions, expenses, the
+ * kanban board. Nothing is a WebView and nothing polls faster than the screen is
+ * visible.
+ */
+class WidgetsFragment : Fragment(R.layout.fragment_widgets) {
+
+    private lateinit var api: ApiClient
+    private lateinit var tiles: LinearLayout
+    private lateinit var status: TextView
+    private lateinit var updated: TextView
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var loop: Job? = null
+    private var loading = false
+    private var lastLoadedAt = 0L
+
+    /** Latest snapshot; null fields mean "not loaded yet", not "zero". */
+    private var host: Widgets.Host? = null
+    private var gateway: Widgets.Gateway? = null
+    private var today: Widgets.Usage? = null
+    private var week: Widgets.Usage? = null
+    private var kanban: Widgets.Kanban? = null
+    private var unread = -1
+    private var total = -1
+    private var running = -1
+    private var update: UpdateChecker.Info? = null
+    private var cachedModel: String? = null
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        api = ApiClient.get(requireContext())
+        tiles = view.findViewById(R.id.tiles)
+        status = view.findViewById(R.id.status)
+        updated = view.findViewById(R.id.updated)
+        updated.setOnClickListener { load(force = true) }
+        render()
+        load()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Coming back from a chat or another screen: the numbers have moved. Cheap
+        // enough (six small requests) and it is what makes the page feel live.
+        if (lastLoadedAt > 0 && System.currentTimeMillis() - lastLoadedAt > 5000) load()
+        startLoop()
+    }
+
+    override fun onPause() {
+        loop?.cancel()
+        loop = null
+        super.onPause()
+    }
+
+    override fun onDestroyView() {
+        loop?.cancel()
+        scope.cancel()
+        super.onDestroyView()
+    }
+
+    /** A slow tick while the page is visible; nothing runs in the background. */
+    private fun startLoop() {
+        loop?.cancel()
+        loop = scope.launch {
+            while (isActive) {
+                delay(30_000)
+                load()
+            }
+        }
+    }
+
+    // ── Loading ──────────────────────────────────────────────────────────────
+
+    private fun load(force: Boolean = false) {
+        if (loading) return
+        if (!force && lastLoadedAt > 0 && System.currentTimeMillis() - lastLoadedAt < 3000) return
+        loading = true
+        if (unread < 0) showStatus("Загружаю…")
+        scope.launch {
+            val data = withContext(Dispatchers.IO) { fetch() }
+            loading = false
+            lastLoadedAt = System.currentTimeMillis()
+            apply(data)
+            render()
+        }
+    }
+
+    private data class Snapshot(
+        val sessions: List<Session>? = null,
+        val host: Widgets.Host? = null,
+        val gateway: Widgets.Gateway? = null,
+        val today: Widgets.Usage? = null,
+        val week: Widgets.Usage? = null,
+        val kanban: Widgets.Kanban? = null,
+        val update: UpdateChecker.Info? = null,
+        val offline: Boolean = false
+    )
+
+    /**
+     * Six independent requests, each optional.
+     *
+     * One failing endpoint must not blank the whole page — the host tile is useful
+     * even when the kanban plugin is disabled. That is why every call is guarded
+     * separately and the snapshot carries nulls.
+     */
+    private fun fetch(): Snapshot {
+        val ctx = requireContext()
+        var offline = false
+        fun body(path: String): String? {
+            val (code, raw) = api.getWithStatus(path)
+            if (code == -1) offline = true
+            return if (code in 200..299) raw else null
+        }
+
+        val sessions = api.sessions(limit = 100).takeIf { it.isNotEmpty() }?.map { s ->
+            // The server's `unread` column is not what the user sees; the read marks
+            // are local (see ReadMarks), so the count has to be recomputed here.
+            s.unread = ReadMarks.isUnread(ctx, s)
+            s
+        }
+
+        val version = UpdateChecker.fetch(api)
+        val info = version.first?.takeIf { it.versionCode > appVersionCode(ctx) }
+
+        return Snapshot(
+            sessions = sessions,
+            host = Widgets.host(body("/api/system/stats")),
+            gateway = Widgets.gateway(body("/api/status")),
+            today = Widgets.todayUsage(body("/api/analytics/usage?days=2")),
+            week = Widgets.sumUsage(body("/api/analytics/usage?days=7")),
+            kanban = Widgets.kanban(body("/api/plugins/kanban/stats")),
+            update = info,
+            offline = offline && sessions == null
+        )
+    }
+
+    private fun apply(s: Snapshot) {
+        s.host?.takeIf { it.known }?.let { host = it }
+        s.gateway?.takeIf { it.state.isNotEmpty() }?.let { gateway = it }
+        s.today?.takeIf { it.apiCalls > 0 || it.inputTokens > 0 }?.let { today = it }
+        s.week?.takeIf { it.apiCalls > 0 }?.let { week = it }
+        s.kanban?.takeIf { it.total > 0 }?.let { kanban = it }
+        s.update?.let { update = it }
+        s.sessions?.let { rows ->
+            total = rows.size
+            unread = rows.count { it.unread }
+            running = rows.count { it.running }
+        }
+        if (s.offline && s.sessions == null) {
+            showStatus("Нет связи с сервером")
+        } else if (s.sessions == null) {
+            showStatus("Нужно войти заново")
+        } else {
+            showStatus("")
+        }
+    }
+
+    private fun appVersionCode(ctx: android.content.Context): Int = try {
+        @Suppress("DEPRECATION")
+        ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionCode
+    } catch (e: Exception) {
+        0
+    }
+
+    // ── Rendering ────────────────────────────────────────────────────────────
+
+    private fun render() {
+        tiles.removeAllViews()
+        if (!isAdded) return
+
+        if (update != null) {
+            val info = update!!
+            row(
+                tile("Обновление", info.versionName, info.notes.take(70).ifBlank { "Нажмите, чтобы установить" }) {
+                    (activity as? MainActivity)?.offerUpdate(info)
+                }
+            )
+        }
+
+        row(
+            tile(
+                "Сеансы",
+                when {
+                    unread < 0 -> "…"
+                    unread > 0 -> "$unread новых"
+                    else -> "всё прочитано"
+                },
+                buildString {
+                    if (total >= 0) append("всего $total")
+                    if (running > 0) {
+                        if (isNotEmpty()) append(" · ")
+                        append("идёт $running")
+                    }
+                }
+            ) { (activity as? MainActivity)?.openSessionsPage() },
+            tile("Расходы сегодня", money(), usageSub()) {
+                startActivity(Intent(requireContext(), ExpensesActivity::class.java))
+            }
+        )
+
+        row(
+            tile("Хост", Widgets.percent(host?.ramPercent ?: -1.0), hostSub()) { showHost() },
+            tile(
+                "Шлюз",
+                gateway?.state?.ifEmpty { "—" } ?: "…",
+                buildString {
+                    if (!gateway?.version.isNullOrEmpty()) append("v" + gateway!!.version)
+                    val platforms = gateway?.platforms.orEmpty()
+                    if (platforms.isNotEmpty()) {
+                        if (isNotEmpty()) append(" · ")
+                        append(platforms.joinToString(", ") { it.first })
+                    }
+                }
+            ) { showGateway() }
+        )
+
+        row(
+            tile("Канбан", kanbanValue(), kanbanSub()) {
+                startActivity(
+                    Intent(requireContext(), ru.evgen.hermes.kanban.KanbanBoardActivity::class.java)
+                )
+            },
+            tile(
+                "Фоновые уведомления",
+                if (WatchPrefs.enabled(requireContext())) "вкл" else "выкл",
+                if (WatchPrefs.enabled(requireContext())) "ответы приходят в шторку"
+                else "нажмите, чтобы включить"
+            ) { toggleWatch() }
+        )
+
+        row(
+            tile("Возможности", "плагины", "и скиллы на сервере") {
+                startActivity(Intent(requireContext(), CapabilitiesActivity::class.java))
+            },
+            tile("Настройки", "меню", "архив, поиск, лог") {
+                (activity as? MainActivity)?.openMoreMenu()
+            }
+        )
+
+        updated.text = if (lastLoadedAt > 0) {
+            SimpleDateFormat("HH:mm", Locale.US).format(Date(lastLoadedAt))
+        } else ""
+    }
+
+    private fun money(): String {
+        val u = today ?: return "…"
+        // The day's cost, priced here: the gateway reports estimated_cost as 0 for a
+        // custom provider, so the tokens are exact and the money has to be derived.
+        val rates = Prices.resolve(requireContext(), currentModel()).rates
+        return Prices.money(rates.cost(u.inputTokens, u.outputTokens, u.cacheTokens))
+    }
+
+    private fun usageSub(): String {
+        val u = today ?: return "нет данных за сегодня"
+        val parts = ArrayList<String>()
+        parts.add(u.apiCalls.toString() + " вызовов")
+        parts.add(Prices.tokens(u.inputTokens + u.outputTokens) + " токенов")
+        week?.let { w -> parts.add("за 7 дней " + weekMoney(w)) }
+        return parts.joinToString(" · ")
+    }
+
+    private fun weekMoney(w: Widgets.Usage): String {
+        val rates = Prices.resolve(requireContext(), currentModel()).rates
+        return Prices.money(rates.cost(w.inputTokens, w.outputTokens, w.cacheTokens))
+    }
+
+    /**
+     * The model the gateway runs, for the price lane.
+     *
+     * Read from `/api/model/info` rather than assumed: the lane decides the rate, and
+     * a wrong lane prices the day at the wrong money. Falls back to the default lane
+     * the gateway has been on, so a failed read still shows a number.
+     */
+    private fun currentModel(): String = cachedModel ?: run {
+        val info = api.modelInfo()
+        val name = info?.optString("model").orEmpty()
+            .ifEmpty { info?.optJSONObject("current")?.optString("model").orEmpty() }
+        cachedModel = name.ifEmpty { "deepseek-v4.1-flash" }
+        cachedModel!!
+    }
+
+    private fun hostSub(): String {
+        val h = host ?: return "нет данных"
+        val parts = ArrayList<String>()
+        if (h.cpuPercent >= 0) parts.add("CPU " + Widgets.percent(h.cpuPercent))
+        if (h.diskPercent >= 0) parts.add("диск " + Widgets.percent(h.diskPercent))
+        if (h.uptimeSeconds > 0) parts.add(Widgets.uptime(h.uptimeSeconds))
+        return parts.joinToString(" · ").ifEmpty { "нет данных" }
+    }
+
+    private fun kanbanValue(): String {
+        val k = kanban ?: return "…"
+        val active = k.count("running", "ready", "todo", "review", "blocked")
+        return if (active > 0) "$active в работе" else "чисто"
+    }
+
+    private fun kanbanSub(): String {
+        val k = kanban ?: return "нет данных"
+        val done = k.count("done")
+        val parts = ArrayList<String>()
+        parts.add("готово $done")
+        if (k.oldestReadySeconds > 0) {
+            val minutes = k.oldestReadySeconds / 60
+            parts.add("старейшая " + if (minutes < 60) "${minutes}м" else "${minutes / 60}ч")
+        }
+        return parts.joinToString(" · ")
+    }
+
+    private fun toggleWatch() {
+        val on = !WatchPrefs.enabled(requireContext())
+        WatchPrefs.set(requireContext(), on)
+        if (on) WatchService.start(requireContext())
+        Toast.makeText(
+            requireContext(),
+            if (on) "Слежу за ответами в фоне" else "Фоновое наблюдение выключено",
+            Toast.LENGTH_SHORT
+        ).show()
+        render()
+    }
+
+    // ── Detail dialogs ───────────────────────────────────────────────────────
+
+    private fun showHost() {
+        val h = host ?: return
+        val text = buildString {
+            append("хост: ").append(h.hostname.ifEmpty { "?" }).append('\n')
+            append("Hermes: ").append(h.hermesVersion.ifEmpty { "?" }).append('\n')
+            append("CPU: ").append(Widgets.percent(h.cpuPercent)).append('\n')
+            append("память: ").append(Widgets.percent(h.ramPercent)).append('\n')
+            append("диск: ").append(Widgets.percent(h.diskPercent)).append('\n')
+            append("аптайм: ").append(Widgets.uptime(h.uptimeSeconds))
+        }
+        AlertDialog.Builder(requireContext())
+            .setTitle("Хост")
+            .setMessage(text)
+            .setPositiveButton(R.string.close, null)
+            .show()
+    }
+
+    private fun showGateway() {
+        val g = gateway ?: return
+        val text = buildString {
+            append("состояние: ").append(g.state.ifEmpty { "?" }).append('\n')
+            append("версия: ").append(g.version.ifEmpty { "?" }).append('\n')
+            if (g.canUpdate) append("есть обновление Hermes\n")
+            if (g.platforms.isNotEmpty()) {
+                append('\n')
+                for ((name, state) in g.platforms) append(name).append(": ").append(state).append('\n')
+            }
+        }
+        AlertDialog.Builder(requireContext())
+            .setTitle("Шлюз")
+            .setMessage(text.trimEnd())
+            .setPositiveButton(R.string.close, null)
+            .show()
+    }
+
+    // ── Tile plumbing ────────────────────────────────────────────────────────
+
+    private class Tile(val label: String, val value: String, val sub: String, val onClick: () -> Unit)
+
+    private fun tile(label: String, value: String, sub: String, onClick: () -> Unit) =
+        Tile(label, value, sub, onClick)
+
+    /** Two tiles per row, each half the width minus the gutter. */
+    private fun row(vararg items: Tile) {
+        val row = LinearLayout(requireContext())
+        row.orientation = LinearLayout.HORIZONTAL
+        val params = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+        params.bottomMargin = dp(8)
+        row.layoutParams = params
+        for (item in items) {
+            val view = LayoutInflater.from(requireContext())
+                .inflate(R.layout.item_widget_tile, row, false)
+            view.findViewById<TextView>(R.id.label).text = item.label
+            view.findViewById<TextView>(R.id.value).text = item.value
+            val sub = view.findViewById<TextView>(R.id.sub)
+            sub.text = item.sub
+            sub.visibility = if (item.sub.isBlank()) View.GONE else View.VISIBLE
+            view.setOnClickListener { item.onClick() }
+            val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            lp.marginEnd = dp(8)
+            view.layoutParams = lp
+            row.addView(view)
+        }
+        // A lone tile still takes half the width, not the whole row: a stretched card
+        // next to nothing reads as a layout bug.
+        if (items.size == 1) {
+            val filler = View(requireContext())
+            filler.layoutParams = LinearLayout.LayoutParams(0, 1, 1f)
+            row.addView(filler)
+        }
+        tiles.addView(row)
+    }
+
+    private fun showStatus(text: String) {
+        status.text = text
+        status.visibility = if (text.isBlank()) View.GONE else View.VISIBLE
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+}
