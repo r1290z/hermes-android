@@ -276,47 +276,51 @@ class MainActivity : FragmentActivity(), SessionsFragment.Host, ChatFragment.Hos
 
     // ── The "…" menu ──────────────────────────────────────────────────────────
 
-    /** The "…" button: archive, update, Shizuku state, then the destructive end. */
+    /**
+     * The "…" button: archive, update, Shizuku state, then the destructive end.
+     *
+     * A sheet, not a platform dialog — twelve entries as an AlertDialog is a full-screen
+     * white slab with stock typography, which is exactly the thing that looked foreign
+     * next to the app's own cards.
+     */
     private fun showMore() {
         val shizuku = ShizukuInstall.describe(this)
-        AlertDialog.Builder(this)
-            // Version in the title: after a silent install the only way to know
-            // which build is actually running was the diagnostics log.
-            .setTitle(getString(R.string.more) + " · " + versionName() + " (" + currentVersion() + ")")
-            .setItems(arrayOf<CharSequence>(
-                getString(R.string.archive),
-                "Проверить обновление",
-                "Shizuku: $shizuku",
-                "Фоновая работа",
-                "Проверка установки",
-                getString(R.string.expenses),
-                getString(R.string.notif_samples),
-                getString(R.string.search_history),
-                getString(R.string.capabilities),
-                watchLabel(),
-                "Лог и падения",
-                getString(R.string.logout)
-            )) { _, which ->
-                when (which) {
-                    0 -> startActivity(Intent(this, ArchiveActivity::class.java))
-                    1 -> checkForUpdates(manual = true)
-                    2 -> explainShizuku()
-                    3 -> checkBackgroundWork()
-                    4 -> checkInstallVerification()
-                    5 -> startActivity(Intent(this, ExpensesActivity::class.java))
-                    6 -> {
-                        Notifications.showSamples(this)
-                        Toast.makeText(this, "Показал по одному каждого вида", Toast.LENGTH_SHORT).show()
-                    }
-                    7 -> startActivity(Intent(this, SearchActivity::class.java))
-                    8 -> startActivity(Intent(this, CapabilitiesActivity::class.java))
-                    9 -> toggleWatch()
-                    10 -> showLog()
-                    else -> askLogout()
-                }
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
+        val watching = WatchPrefs.enabled(this)
+        Sheet.show(
+            this,
+            title = getString(R.string.more) + " · " + versionName() + " (" + currentVersion() + ")",
+            subtitle = "Shizuku: $shizuku",
+            items = listOf(
+                Sheet.Item(getString(R.string.archive)) {
+                    startActivity(Intent(this, ArchiveActivity::class.java))
+                },
+                Sheet.Item(getString(R.string.search_history)) {
+                    startActivity(Intent(this, SearchActivity::class.java))
+                },
+                Sheet.Item(getString(R.string.capabilities), "плагины и скиллы на сервере") {
+                    startActivity(Intent(this, CapabilitiesActivity::class.java))
+                },
+                Sheet.Item(getString(R.string.expenses)) {
+                    startActivity(Intent(this, ExpensesActivity::class.java))
+                },
+                Sheet.Item("Проверить обновление", "сейчас " + versionName()) {
+                    checkForUpdates(manual = true)
+                },
+                Sheet.Item(
+                    if (watching) "Фоновые уведомления: вкл" else "Фоновые уведомления: выкл",
+                    if (watching) "нажмите, чтобы выключить" else "нажмите, чтобы включить"
+                ) { toggleWatch() },
+                Sheet.Item(getString(R.string.notif_samples), "посмотреть, как выглядят") {
+                    Notifications.showSamples(this)
+                    Toast.makeText(this, "Показал по одному каждого вида", Toast.LENGTH_SHORT).show()
+                },
+                Sheet.Item("Shizuku", shizuku) { explainShizuku() },
+                Sheet.Item("Фоновая работа", "проверить ограничения системы") { checkBackgroundWork() },
+                Sheet.Item("Проверка установки", "что установлено и откуда") { checkInstallVerification() },
+                Sheet.Item("Лог и падения", "журнал и стек последнего сбоя") { showLog() },
+                Sheet.Item(getString(R.string.logout), "выйти из аккаунта", danger = true) { askLogout() }
+            )
+        )
     }
 
     /** What Shizuku is for and what to do when it is not ready — the status line

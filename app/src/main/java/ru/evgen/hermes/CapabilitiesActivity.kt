@@ -321,24 +321,43 @@ class CapabilitiesActivity : Activity() {
 
     // ── Plugin actions ───────────────────────────────────────────────────────
 
+    /**
+     * One plugin, as a sheet.
+     *
+     * The dialog version put the description, the state and four actions into a single
+     * AlertDialog: on a phone that filled the screen with platform-styled text. Here the
+     * description is a short note, the state is the subtitle, and every action is a row
+     * with the app's own typography. Remove is tinted and separated, because it is the
+     * one row that cannot be undone from the phone.
+     */
     private fun pluginSheet(p: Capabilities.Plugin) {
-        val actions = ArrayList<String>()
-        actions.add(if (p.enabled) "Выключить" else "Включить")
-        if (p.canUpdate) actions.add("Обновить")
-        if (p.canRemove) actions.add("Удалить")
-        AlertDialog.Builder(this)
-            .setTitle(p.name)
-            .setMessage(p.description.ifBlank { "Без описания" } + "\n\n" + p.status + " · " + p.source)
-            .setItems(actions.toTypedArray()) { _, which ->
-                when (actions[which]) {
-                    "Включить" -> pluginAction(p, "enable")
-                    "Выключить" -> pluginAction(p, "disable")
-                    "Обновить" -> pluginAction(p, "update")
-                    "Удалить" -> confirmDelete(p.name) { deletePlugin(p) }
-                }
-            }
-            .setNegativeButton(R.string.close, null)
-            .show()
+        val items = ArrayList<Sheet.Item>()
+        items.add(
+            Sheet.Item(
+                if (p.enabled) "Выключить" else "Включить",
+                if (p.enabled) "плагин перестанет работать на сервере" else "плагин начнёт работать"
+            ) { pluginAction(p, if (p.enabled) "disable" else "enable") }
+        )
+        if (p.canUpdate) {
+            items.add(Sheet.Item("Обновить", "подтянуть свежую версию из источника") {
+                pluginAction(p, "update")
+            })
+        }
+        if (p.canRemove) {
+            items.add(Sheet.Item("Удалить", "с сервера, с подтверждением", danger = true) {
+                confirmDelete(p.name) { deletePlugin(p) }
+            })
+        }
+        items.add(Sheet.Item("Скопировать имя", p.name) { copyToClipboard(p.name) })
+
+        Sheet.show(
+            this,
+            title = p.name,
+            subtitle = listOf(p.status, p.version, p.source)
+                .filter { it.isNotBlank() }.joinToString(" · "),
+            note = p.description,
+            items = items
+        )
     }
 
     private fun pluginAction(p: Capabilities.Plugin, action: String) {
@@ -353,22 +372,31 @@ class CapabilitiesActivity : Activity() {
     // ── Skill actions ────────────────────────────────────────────────────────
 
     private fun skillSheet(s: Capabilities.Skill) {
-        val actions = ArrayList<String>()
-        actions.add(if (s.enabled) "Выключить" else "Включить")
-        actions.add("Удалить")
-        AlertDialog.Builder(this)
-            .setTitle(s.name)
-            .setMessage(s.description.ifBlank { "Без описания" } +
-                (if (s.category.isNotEmpty()) "\n\nкатегория: " + s.category else ""))
-            .setItems(actions.toTypedArray()) { _, which ->
-                when (actions[which]) {
-                    "Включить" -> toggleSkill(s, true)
-                    "Выключить" -> toggleSkill(s, false)
-                    "Удалить" -> confirmDelete(s.name) { uninstallSkill(s) }
-                }
-            }
-            .setNegativeButton(R.string.close, null)
-            .show()
+        val items = ArrayList<Sheet.Item>()
+        items.add(
+            Sheet.Item(
+                if (s.enabled) "Выключить" else "Включить",
+                if (s.enabled) "навык перестанет попадать в промпт" else "навык станет доступен агенту"
+            ) { toggleSkill(s, !s.enabled) }
+        )
+        if (!s.locked) {
+            items.add(Sheet.Item("Удалить", "с сервера, с подтверждением", danger = true) {
+                confirmDelete(s.name) { uninstallSkill(s) }
+            })
+        }
+        items.add(Sheet.Item("Скопировать имя", s.name) { copyToClipboard(s.name) })
+
+        Sheet.show(
+            this,
+            title = s.name,
+            subtitle = buildString {
+                if (s.enabled) append("включён") else append("выключен")
+                if (s.locked) append(" · закреплён")
+                if (s.category.isNotBlank()) append(" · ").append(s.category)
+            },
+            note = s.description,
+            items = items
+        )
     }
 
     private fun toggleSkill(s: Capabilities.Skill, enabled: Boolean) {
@@ -615,6 +643,12 @@ class CapabilitiesActivity : Activity() {
             .setPositiveButton("Удалить") { _, _ -> onYes() }
             .setNegativeButton(R.string.cancel, null)
             .show()
+    }
+
+    private fun copyToClipboard(text: String) {
+        val manager = getSystemService(android.content.ClipboardManager::class.java)
+        manager?.setPrimaryClip(android.content.ClipData.newPlainText("Hermes", text))
+        Toast.makeText(this, "Скопировано", Toast.LENGTH_SHORT).show()
     }
 
     private fun showStatus(text: String) {
