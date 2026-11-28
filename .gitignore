@@ -6,3 +6,6 @@ keystore.properties
 
 # one-line "user@host" of the build machine — never commit it
 .build-host
+
+# personal build values (real server hosts) — never commit, never push
+.personal-values.patch
