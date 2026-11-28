@@ -1485,6 +1485,58 @@ class ApiClient private constructor(context: Context) {
         return cookies.joinToString("; ") { it.name + "=" + it.value }
     }
 
+    /**
+     * A REST call that is not a GET.
+     *
+     * The capabilities screen is the first part of the app that changes things on the
+     * host (enable a plugin, toggle a skill), and every one of those endpoints is a
+     * POST/PUT/DELETE. Redirects stay unfollowed on purpose: a 302 here means the
+     * cookie expired, and reporting "ok" for a page of HTML would silently look like
+     * success.
+     *
+     * Returns (httpCode, body); -1 means the network failed.
+     */
+    fun send(method: String, path: String, body: String? = null): Pair<Int, String?> = try {
+        val payload = when {
+            method == "GET" || method == "DELETE" -> null
+            else -> (body ?: "{}").toRequestBody(JSON)
+        }
+        val request = Request.Builder().url(base + path).method(method, payload).build()
+        client.newCall(request).execute().use { r ->
+            r.code to runCatching { r.body?.string() }.getOrNull()
+        }
+    } catch (e: IOException) {
+        -1 to null
+    }
+
+    /**
+     * Streams a large response straight to [target].
+     *
+     * The plugin catalog is a single 9.5 MB JSON document with no server-side search
+     * and no gzip (checked: `Content-Length` is the whole thing). Reading it as a
+     * String first would double that in RAM; writing to a file keeps the peak at the
+     * parse. Returns bytes written, or -1.
+     */
+    fun downloadTo(path: String, target: java.io.File): Long = try {
+        val request = Request.Builder().url(base + path).get().build()
+        client.newCall(request).execute().use { r ->
+            if (!r.isSuccessful) return -1
+            val body = r.body ?: return -1
+            target.parentFile?.mkdirs()
+            val tmp = java.io.File(target.parentFile, target.name + ".part")
+            body.byteStream().use { input ->
+                tmp.outputStream().use { output -> input.copyTo(output) }
+            }
+            if (!tmp.renameTo(target)) {
+                target.delete()
+                tmp.renameTo(target)
+            }
+            target.length()
+        }
+    } catch (e: IOException) {
+        -1
+    }
+
     private fun execute(request: Request): String? = try {
         client.newCall(request).execute().use { response ->
             when {
@@ -1498,7 +1550,7 @@ class ApiClient private constructor(context: Context) {
     }
 
     companion object {
-        const val DEFAULT_BASE = "https://hermes.example.com"
+        const val DEFAULT_BASE = "https://hermes.r1290z.ru"
         const val ARCHIVE_ERR_OFFLINE = "Нет связи с сервером"
         const val ARCHIVE_ERR_AUTH = "Нужно войти заново"
         private const val KEY_BASE = "base_url"

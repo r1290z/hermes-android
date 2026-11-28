@@ -11,7 +11,7 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /**
- * HTTP client for the kanban board service (kanban.example.com).
+ * HTTP client for the kanban board service (ai.r1290z.ru).
  *
  * Separate from the chat [ru.evgen.hermes.ApiClient] on purpose: that one has
  * readTimeout(0) for its socket, this one is plain request/response with 15 s
@@ -140,6 +140,6 @@ class KanbanApi(context: Context) {
     companion object {
         private const val PREF_BASE = "base"
         private const val PREF_TOKEN = "token"
-        const val DEFAULT_BASE = "https://kanban.example.com"
+        const val DEFAULT_BASE = "https://ai.r1290z.ru"
     }
 }

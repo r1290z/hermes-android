@@ -265,6 +265,7 @@ class MainActivity : FragmentActivity(), SessionsFragment.Host, ChatFragment.Hos
                 getString(R.string.expenses),
                 getString(R.string.notif_samples),
                 getString(R.string.search_history),
+                getString(R.string.capabilities),
                 watchLabel(),
                 "Лог и падения",
                 getString(R.string.logout)
@@ -281,8 +282,9 @@ class MainActivity : FragmentActivity(), SessionsFragment.Host, ChatFragment.Hos
                         Toast.makeText(this, "Показал по одному каждого вида", Toast.LENGTH_SHORT).show()
                     }
                     7 -> startActivity(Intent(this, SearchActivity::class.java))
-                    8 -> toggleWatch()
-                    9 -> showLog()
+                    8 -> startActivity(Intent(this, CapabilitiesActivity::class.java))
+                    9 -> toggleWatch()
+                    10 -> showLog()
                     else -> askLogout()
                 }
             }

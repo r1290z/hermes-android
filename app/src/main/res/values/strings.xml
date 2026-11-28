@@ -106,7 +106,7 @@
 
     <!-- Kanban board -->
     <string name="kanban_board">Доска</string>
-    <string name="kanban_need_token">Доска живёт на kanban.example.com и защищена токеном. Введи его один раз — он останется только на этом телефоне.</string>
+    <string name="kanban_need_token">Доска живёт на ai.r1290z.ru и защищена токеном. Введи его один раз — он останется только на этом телефоне.</string>
     <string name="kanban_enter_token">Ввести токен</string>
     <string name="kanban_token_title">Токен доски</string>
     <string name="kanban_token_message">32-символьный токен из ~/.hermes/kanban-webui.env на сервере</string>
@@ -213,4 +213,6 @@
     <string name="export_chat">Отправить переписку файлом</string>
     <string name="exporting">Готовлю файл…</string>
     <string name="export_failed">Не удалось выгрузить переписку</string>
+    <string name="capabilities">Возможности</string>
+    <string name="capabilities_search">Поиск по названию и описанию</string>
 </resources>

@@ -45,7 +45,7 @@
             android:layout_height="48dp"
             android:layout_marginTop="6dp"
             android:background="@drawable/bg_search"
-            android:hint="https://hermes.example.com"
+            android:hint="https://hermes.r1290z.ru"
             android:importantForAutofill="no"
             android:inputType="textUri"
             android:maxLines="1"
