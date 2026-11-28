@@ -37,10 +37,27 @@ BUILD_TOOLS=/opt/android-sdk/build-tools/36.0.0
 # crashes the screen at runtime (6.1 shipped exactly that, ClassCastException on
 # every chat open). Cheaper to catch here than on the phone.
 python3 "$HERE/scripts/check_layout_ids.py"
+# The personal build values (real server hosts) live in a patch next to the tree,
+# NOT in the public repo. Without this guard a checkout of the anonymised branch
+# silently overwrote them on the build host, and the published APK shipped with
+# `hermes.example.com` as its server — an update that cannot log in at all. Apply
+# the patch here, every run, so a fresh clone cannot lose the addresses.
+PERSONAL="$HERE/.personal-values.patch"
+if [[ -f $PERSONAL ]]; then
+  if git -C "$HERE" apply --check "$PERSONAL" 2>/dev/null; then
+    git -C "$HERE" apply "$PERSONAL"
+    echo "персональные адреса: применены"
+  elif git -C "$HERE" apply --reverse --check "$PERSONAL" 2>/dev/null; then
+    echo "персональные адреса: уже на месте"
+  else
+    echo "ОТКАЗ: патч персональных адресов не применим — сборка вышла бы с example.com" >&2
+    exit 1
+  fi
+fi
 rsync -az --delete \
   --exclude build --exclude .gradle --exclude local.properties \
   --exclude '*.apk' --exclude .git \
-  --exclude keystore.properties --exclude '*.jks' \
+  --exclude keystore.properties --exclude '*.jks' --exclude '.personal-values.patch' \
   "$HERE/" "$HOST:$REMOTE_DIR/"
 
 scp -q -o BatchMode=yes "$SECRETS/hermes-android.jks" "$HOST:$REMOTE_DIR/hermes-release.jks"
@@ -73,6 +90,17 @@ esac
 mkdir -p "$(dirname "$APK")"
 scp -q -o BatchMode=yes "$HOST:$REMOTE_DIR/app/build/outputs/apk/release/app-release.apk" "$APK"
 echo "APK: $APK ($(stat -c%s "$APK") bytes)"
+
+# An anonymised address in a personal build is not a cosmetic defect: the app starts
+# on a host that does not exist, cannot log in, and cannot even reach /version.json
+# to update itself out of the state. Refuse to publish such a binary.
+if [[ "${1:-}" == "publish" ]]; then
+  PLACEHOLDERS=$(unzip -p "$APK" classes.dex 2>/dev/null | strings | grep -c "example\.com" || true)
+  if [[ "${PLACEHOLDERS:-0}" != "0" ]]; then
+    echo "ОТКАЗ: в APK остались обезличенные адреса (example.com) — приложение не войдёт на сервер" >&2
+    exit 1
+  fi
+fi
 
 if [[ "${1:-}" == "publish" ]]; then
   VERSION_NAME=${VERSION_NAME:?set VERSION_NAME, e.g. VERSION_NAME=4.3 ./build.sh publish}
