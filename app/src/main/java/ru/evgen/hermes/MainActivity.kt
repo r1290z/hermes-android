@@ -41,6 +41,24 @@ class MainActivity : FragmentActivity(), SessionsFragment.Host, ChatFragment.Hos
         // First, before any of our code can throw: a crash with no trace is a crash
         // that costs a version to diagnose (and three were spent that way).
         CrashLog.install(this)
+        // Insurance, not decoration. The widgets page shipped a blocking HTTP call on
+        // the UI thread and Android killed the app for it (NetworkOnMainThreadException)
+        // with nothing in the log to say why. StrictMode now names that class of bug in
+        // «Лог и падения». Only network is detected: disk reads and writes happen
+        // constantly on the UI thread by design (prefs, layout inflation) and would
+        // bury the one line that matters. Penalty is LOG plus our own listener — never
+        // death, so a violation can change nothing at runtime.
+        val strict = android.os.StrictMode.ThreadPolicy.Builder()
+            .detectNetwork()
+            .penaltyLog()
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            strict.penaltyListener(java.util.concurrent.Executors.newSingleThreadExecutor()) { violation ->
+                val where = violation.stackTrace.take(4)
+                    .joinToString(" <- ") { it.className.substringAfterLast('.') + "." + it.methodName }
+                Diag.log("strict", "сеть на главном потоке: $where")
+            }
+        }
+        android.os.StrictMode.setThreadPolicy(strict.build())
 
         api = ApiClient.get(this)
         if (!api.isLoggedIn()) {

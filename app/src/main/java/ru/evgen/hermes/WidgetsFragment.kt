@@ -113,7 +113,15 @@ class WidgetsFragment : Fragment(R.layout.fragment_widgets) {
         loading = true
         if (unread < 0) showStatus("Загружаю…")
         scope.launch {
-            val data = withContext(Dispatchers.IO) { fetch() }
+            val data = withContext(Dispatchers.IO) {
+                // fetch() touches the activity's context and the network; a fragment
+                // detached mid-flight would otherwise throw inside the coroutine and
+                // take the process down.
+                runCatching { fetch() }.getOrElse { e ->
+                    Diag.log("widgets", "снимок не собран: ${e.javaClass.simpleName}: ${e.message}")
+                    Snapshot(offline = true)
+                }
+            }
             loading = false
             lastLoadedAt = System.currentTimeMillis()
             apply(data)
@@ -129,6 +137,7 @@ class WidgetsFragment : Fragment(R.layout.fragment_widgets) {
         val week: Widgets.Usage? = null,
         val kanban: Widgets.Kanban? = null,
         val balance: Widgets.Balance? = null,
+        val model: String? = null,
         val update: UpdateChecker.Info? = null,
         val offline: Boolean = false
     )
@@ -172,6 +181,13 @@ class WidgetsFragment : Fragment(R.layout.fragment_widgets) {
                 val (code, raw) = api.getWithStatus("/api/plugins/hermes-balance/balance")
                 if (code in 200..299) Widgets.balance(raw) else null
             },
+            // The price lane comes from the gateway, and reading it is a network call:
+            // it belongs here, on the IO thread, never in render().
+            model = api.modelInfo()?.let { info ->
+                info.optString("model").ifEmpty {
+                    info.optJSONObject("current")?.optString("model").orEmpty()
+                }
+            }?.takeIf { it.isNotEmpty() },
             update = info,
             offline = offline && sessions == null
         )
@@ -192,6 +208,7 @@ class WidgetsFragment : Fragment(R.layout.fragment_widgets) {
             balanceAvailable = false
         }
         s.update?.let { update = it }
+        s.model?.let { cachedModel = it }
         s.sessions?.let { rows ->
             total = rows.size
             unread = rows.count { it.unread }
@@ -363,17 +380,13 @@ class WidgetsFragment : Fragment(R.layout.fragment_widgets) {
     /**
      * The model the gateway runs, for the price lane.
      *
-     * Read from `/api/model/info` rather than assumed: the lane decides the rate, and
-     * a wrong lane prices the day at the wrong money. Falls back to the default lane
-     * the gateway has been on, so a failed read still shows a number.
+     * Read in [fetch] and cached, NEVER here. The first version called
+     * `/api/model/info` from this function, which runs inside `render()` on the main
+     * thread — a blocking HTTP call, so Android killed the app with
+     * `NetworkOnMainThreadException` the moment the widgets page drew its money tile.
+     * A price is a nice-to-have; it must not cost a network round trip on the UI thread.
      */
-    private fun currentModel(): String = cachedModel ?: run {
-        val info = api.modelInfo()
-        val name = info?.optString("model").orEmpty()
-            .ifEmpty { info?.optJSONObject("current")?.optString("model").orEmpty() }
-        cachedModel = name.ifEmpty { "deepseek-v4.1-flash" }
-        cachedModel!!
-    }
+    private fun currentModel(): String = cachedModel ?: "deepseek-v4.1-flash"
 
     private fun hostSub(): String {
         val h = host ?: return "нет данных"
