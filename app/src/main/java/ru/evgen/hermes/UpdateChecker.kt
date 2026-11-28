@@ -88,8 +88,13 @@ object UpdateChecker {
     }
 
     private fun download(activity: Activity, info: Info) {
+        // Resolve relative links from the client's own base. The APK used to hardcode
+        // the build-time domain here, so a personal build downloaded its update from
+        // whatever host that literal named — and after the tree was anonymised for the
+        // public repo that literal pointed at a host that does not exist.
         val url = if (info.apkUrl.startsWith("http")) info.apkUrl
-        else "https://hermes.example.com/" + info.apkUrl.removePrefix("./").removePrefix("/")
+        else ApiClient.get(activity).base.trimEnd('/') + "/" +
+            info.apkUrl.removePrefix("./").removePrefix("/")
         // Unique name per attempt. DownloadManager appends "-1" when the target
         // already exists, and then the path we hand to `pm install` points at a
         // file that was never written — the install fails and quietly falls back
