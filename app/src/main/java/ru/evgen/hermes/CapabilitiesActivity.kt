@@ -406,6 +406,8 @@ class CapabilitiesActivity : Activity() {
             return
         }
         val cached = catalogFile()
+        Diag.log("capab", "каталог: кнопка нажата, кэш " +
+            (if (cached.exists()) cached.length().toString() + " байт" else "нет"))
         if (cached.exists() && cached.length() > 1024) {
             showStatus("Читаю сохранённый каталог…")
             scope.launch {
@@ -441,29 +443,70 @@ class CapabilitiesActivity : Activity() {
             .show()
     }
 
+    /**
+     * Downloads the catalog.
+     *
+     * Every step is visible and logged, because the first version was neither: a tap on
+     * «Скачать» could return silently (the `busy` guard), and a successful download
+     * showed a frozen "0%" for as long as it took — indistinguishable from a dead
+     * button. The log lines matter as much as the status text: they are what
+     * «Лог и падения» → «Прислать» can prove.
+     */
     private fun downloadCatalog() {
-        if (busy) return
+        if (busy) {
+            // Never a silent no-op: a tap that does nothing reads as a broken button.
+            showStatus("Идёт другая операция — дождитесь её окончания")
+            Toast.makeText(this, "Дождитесь окончания текущей операции", Toast.LENGTH_SHORT).show()
+            return
+        }
         busy = true
+        val target = catalogFile()
+        Diag.log("capab", "каталог: начинаю скачивание")
         showStatus("Скачиваю каталог… 0%")
+        btnCatalog.text = "Скачиваю… 0%"
         scope.launch {
-            val target = catalogFile()
             val bytes = withContext(Dispatchers.IO) {
-                api.downloadTo("/api/dashboard/plugins/catalog", target)
+                api.downloadTo("/api/dashboard/plugins/catalog", target) { done, total ->
+                    val text = if (total > 0) {
+                        "Скачиваю каталог… " + (done * 100 / total) + "%"
+                    } else {
+                        "Скачиваю каталог… " + (done / 1024 / 1024) + " МБ"
+                    }
+                    runOnUiThread {
+                        showStatus(text)
+                        btnCatalog.text = text
+                    }
+                }
             }
+            Diag.log("capab", "каталог: скачано $bytes байт")
             if (bytes <= 0) {
                 busy = false
                 target.delete()
-                showStatus("Не удалось скачать каталог")
+                val why = api.lastDownloadError ?: "неизвестная причина"
+                Diag.log("capab", "каталог: скачивание не удалось — $why")
+                showStatus("Не удалось скачать каталог: $why")
+                renderCatalogButton()
                 return@launch
             }
-            showStatus("Разбираю каталог…")
+            showStatus("Разбираю каталог (" + (bytes / 1024 / 1024) + " МБ)…")
+            btnCatalog.text = "Разбираю…"
             val rows = withContext(Dispatchers.IO) {
-                Capabilities.catalog(runCatching { target.readText() }.getOrNull())
+                val text = runCatching { target.readText() }.getOrNull()
+                if (text == null) {
+                    Diag.log("capab", "каталог: не прочитался с диска")
+                    emptyList()
+                } else {
+                    val parsed = Capabilities.catalog(text)
+                    Diag.log("capab", "каталог: разобрано ${parsed.size} записей")
+                    parsed
+                }
             }
             busy = false
             if (rows.isEmpty()) {
                 target.delete()
-                showStatus("Каталог скачался, но не разобрался")
+                Diag.log("capab", "каталог: пустой разбор, файл удалён")
+                showStatus("Каталог скачался, но не разобрался — файл удалён")
+                renderCatalogButton()
                 return@launch
             }
             catalog = rows

@@ -1517,25 +1517,76 @@ class ApiClient private constructor(context: Context) {
      * String first would double that in RAM; writing to a file keeps the peak at the
      * parse. Returns bytes written, or -1.
      */
-    fun downloadTo(path: String, target: java.io.File): Long = try {
+    fun downloadTo(path: String, target: java.io.File): Long = downloadTo(path, target) { _, _ -> }
+
+    /**
+     * Same, reporting progress as (bytes so far, total or -1).
+     *
+     * The callback exists because the first version of this gave no feedback at all:
+     * the phone showed "Скачиваю каталог… 0%" and then sat silent for the length of a
+     * 9.5 MB download, which is indistinguishable from a dead button.
+     *
+     * Returns bytes written, or -1; the reason lands in [lastDownloadError] so the
+     * caller can say what actually went wrong instead of a generic failure.
+     */
+    fun downloadTo(
+        path: String,
+        target: java.io.File,
+        onProgress: (Long, Long) -> Unit
+    ): Long = try {
+        lastDownloadError = null
         val request = Request.Builder().url(base + path).get().build()
         client.newCall(request).execute().use { r ->
-            if (!r.isSuccessful) return -1
-            val body = r.body ?: return -1
+            if (!r.isSuccessful) {
+                lastDownloadError = "сервер ответил " + r.code
+                return -1
+            }
+            val body = r.body ?: run {
+                lastDownloadError = "пустой ответ"
+                return -1
+            }
+            val total = body.contentLength()
             target.parentFile?.mkdirs()
             val tmp = java.io.File(target.parentFile, target.name + ".part")
+            var written = 0L
+            var lastTick = 0L
             body.byteStream().use { input ->
-                tmp.outputStream().use { output -> input.copyTo(output) }
+                tmp.outputStream().use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        output.write(buffer, 0, read)
+                        written += read
+                        // Throttled: a callback per 64 KB chunk would spend more time
+                        // on UI updates than on the download.
+                        if (written - lastTick >= 512 * 1024) {
+                            lastTick = written
+                            onProgress(written, total)
+                        }
+                    }
+                }
             }
             if (!tmp.renameTo(target)) {
                 target.delete()
-                tmp.renameTo(target)
+                if (!tmp.renameTo(target)) {
+                    lastDownloadError = "не удалось сохранить файл"
+                    return -1
+                }
             }
-            target.length()
+            onProgress(written, total)
+            written
         }
     } catch (e: IOException) {
+        lastDownloadError = e.javaClass.simpleName + ": " + (e.message ?: "")
+        -1
+    } catch (e: OutOfMemoryError) {
+        lastDownloadError = "не хватило памяти"
         -1
     }
+
+    /** Why the last [downloadTo] returned -1; null when it succeeded. */
+    @Volatile var lastDownloadError: String? = null
 
     private fun execute(request: Request): String? = try {
         client.newCall(request).execute().use { response ->
