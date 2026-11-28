@@ -345,11 +345,7 @@ class WidgetsFragment : Fragment(R.layout.fragment_widgets) {
                 if (b.cached) append(" (из кэша хоста)")
             }
         }
-        AlertDialog.Builder(requireContext())
-            .setTitle("Баланс")
-            .setMessage(text)
-            .setPositiveButton(R.string.close, null)
-            .show()
+        Sheet.info(requireContext(), "Баланс", text)
     }
 
     private fun clock(seconds: Long): String =
@@ -439,11 +435,7 @@ class WidgetsFragment : Fragment(R.layout.fragment_widgets) {
             append("диск: ").append(Widgets.percent(h.diskPercent)).append('\n')
             append("аптайм: ").append(Widgets.uptime(h.uptimeSeconds))
         }
-        AlertDialog.Builder(requireContext())
-            .setTitle("Хост")
-            .setMessage(text)
-            .setPositiveButton(R.string.close, null)
-            .show()
+        Sheet.info(requireContext(), "Хост", text)
     }
 
     private fun showGateway() {
@@ -457,11 +449,7 @@ class WidgetsFragment : Fragment(R.layout.fragment_widgets) {
                 for ((name, state) in g.platforms) append(name).append(": ").append(state).append('\n')
             }
         }
-        AlertDialog.Builder(requireContext())
-            .setTitle("Шлюз")
-            .setMessage(text.trimEnd())
-            .setPositiveButton(R.string.close, null)
-            .show()
+        Sheet.info(requireContext(), "Шлюз", text.trimEnd())
     }
 
     // ── Tile plumbing ────────────────────────────────────────────────────────

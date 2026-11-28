@@ -680,16 +680,20 @@ class ChatAdapter(
                 context.getString(R.string.copy_all),
                 context.getString(R.string.share)
             )
-            AlertDialog.Builder(context)
-                .setItems(options) { _, which ->
-                    when (which) {
-                        0 -> {
+            Sheet.show(
+                context,
+                title = "Ответ",
+                items = listOf(
+                    Sheet.Item(options[0]) {
+                        run {
                             val clipboard =
                                 context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                             clipboard.setPrimaryClip(ClipData.newPlainText("answer", text))
                             Toast.makeText(context, R.string.copied, Toast.LENGTH_SHORT).show()
                         }
-                        1 -> {
+                    },
+                    Sheet.Item(options[1]) {
+                        run {
                             val send = Intent(Intent.ACTION_SEND).apply {
                                 type = "text/plain"
                                 putExtra(Intent.EXTRA_TEXT, text)
@@ -699,8 +703,8 @@ class ChatAdapter(
                             }
                         }
                     }
-                }
-                .show()
+                )
+            )
         }
 
         private fun codeCard(inflater: LayoutInflater, part: Markdown.Block.Code): View {

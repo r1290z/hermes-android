@@ -251,7 +251,7 @@ class ExpensesActivity : Activity() {
                 return@launch
             }
             val names = byModel.map { it.model }
-            AlertDialog.Builder(this@ExpensesActivity)
+            AlertDialog.Builder(this@ExpensesActivity, R.style.Theme_Hermes_Dialog)
                 .setTitle(R.string.expenses_prices)
                 .setItems(names.toTypedArray()) { _, which -> editRate(names[which]) }
                 .setNeutralButton("Сбросить все", { _, _ ->
@@ -291,7 +291,7 @@ class ExpensesActivity : Activity() {
         val outField = field("Выход, ₽ за 1 млн", current.output)
         val cacheField = field("Чтение из кэша, ₽ за 1 млн", current.cacheRead)
 
-        AlertDialog.Builder(this)
+        AlertDialog.Builder(this, R.style.Theme_Hermes_Dialog)
             .setTitle(model)
             .setView(container)
             .setPositiveButton("Сохранить") { _, _ ->

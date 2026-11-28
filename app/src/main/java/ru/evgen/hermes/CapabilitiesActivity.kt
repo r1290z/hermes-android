@@ -459,7 +459,7 @@ class CapabilitiesActivity : Activity() {
     }
 
     private fun askDownload() {
-        AlertDialog.Builder(this)
+        AlertDialog.Builder(this, R.style.Theme_Hermes_Dialog)
             .setTitle("Каталог плагинов")
             .setMessage(
                 "Сервер отдаёт каталог одним файлом на 9,5 МБ: поиска на стороне сервера нет, " +
@@ -553,7 +553,7 @@ class CapabilitiesActivity : Activity() {
             Toast.makeText(this, "Уже установлен", Toast.LENGTH_SHORT).show()
             return
         }
-        AlertDialog.Builder(this)
+        AlertDialog.Builder(this, R.style.Theme_Hermes_Dialog)
             .setTitle(c.title)
             .setMessage(c.description.ifBlank { "Без описания" } + "\n\nУстановить этот плагин на сервер?")
             .setPositiveButton("Установить") { _, _ ->
@@ -637,12 +637,13 @@ class CapabilitiesActivity : Activity() {
     }
 
     private fun confirmDelete(name: String, onYes: () -> Unit) {
-        AlertDialog.Builder(this)
-            .setTitle("Удалить «$name»?")
-            .setMessage("Действие выполняется на сервере и отменить его с телефона нельзя.")
-            .setPositiveButton("Удалить") { _, _ -> onYes() }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
+        Sheet.confirm(
+            this,
+            title = "Удалить «$name»?",
+            message = "Действие выполняется на сервере и отменить его с телефона нельзя.",
+            positive = "Удалить",
+            danger = true
+        ) { onYes() }
     }
 
     private fun copyToClipboard(text: String) {

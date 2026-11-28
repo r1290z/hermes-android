@@ -343,7 +343,7 @@ class MainActivity : FragmentActivity(), SessionsFragment.Host, ChatFragment.Hos
                     "с запросом разрешения. Если хочешь обновляться в одно нажатие, " +
                     "поставь Shizuku."
         }
-        val builder = AlertDialog.Builder(this)
+        val builder = AlertDialog.Builder(this, R.style.Theme_Hermes_Dialog)
             .setTitle("Shizuku")
             .setMessage(text)
             .setNegativeButton("Закрыть", null)
@@ -368,7 +368,7 @@ class MainActivity : FragmentActivity(), SessionsFragment.Host, ChatFragment.Hos
         }
         Toast.makeText(this, "Проверяю…", Toast.LENGTH_SHORT).show()
         ShizukuInstall.selfTest(this) { out ->
-            AlertDialog.Builder(this)
+            AlertDialog.Builder(this, R.style.Theme_Hermes_Dialog)
                 .setTitle("Shizuku: проверка")
                 .setMessage(out.ifBlank { "пустой ответ" })
                 .setPositiveButton("Копировать") { _, _ -> copyToClipboard(out) }
@@ -389,7 +389,7 @@ class MainActivity : FragmentActivity(), SessionsFragment.Host, ChatFragment.Hos
      */
     private fun checkBackgroundWork() {
         if (ShizukuInstall.state(this) != ShizukuInstall.State.READY) {
-            AlertDialog.Builder(this)
+            AlertDialog.Builder(this, R.style.Theme_Hermes_Dialog)
                 .setTitle("Фоновая работа")
                 .setMessage(
                     "Чтобы вывести приложение из режима энергосбережения (Doze), нужен Shizuku " +
@@ -405,7 +405,7 @@ class MainActivity : FragmentActivity(), SessionsFragment.Host, ChatFragment.Hos
             // `+pkg` present means allowed; `-pkg` means explicitly removed.
             val allowed = out.contains("+" + packageName) || out.contains("user," + packageName) ||
                 out.contains("system," + packageName) || out.contains("=true")
-            val builder = AlertDialog.Builder(this)
+            val builder = AlertDialog.Builder(this, R.style.Theme_Hermes_Dialog)
                 .setTitle("Фоновая работа")
                 .setMessage(
                     (if (allowed) "Приложение уже вне Doze: система не будет его усыплять.\n\n"
@@ -426,7 +426,7 @@ class MainActivity : FragmentActivity(), SessionsFragment.Host, ChatFragment.Hos
             "; dumpsys deviceidle iswhitelisted " + packageName
         Toast.makeText(this, "Разрешаю…", Toast.LENGTH_SHORT).show()
         ShizukuInstall.runCommand(this, cmd) { out ->
-            AlertDialog.Builder(this)
+            AlertDialog.Builder(this, R.style.Theme_Hermes_Dialog)
                 .setTitle("Фоновая работа")
                 .setMessage("Ответ системы:\n" + out.ifBlank { "(пусто)" })
                 .setPositiveButton("Копировать") { _, _ -> copyToClipboard(out) }
@@ -446,7 +446,7 @@ class MainActivity : FragmentActivity(), SessionsFragment.Host, ChatFragment.Hos
      */
     private fun checkInstallVerification() {
         if (ShizukuInstall.state(this) != ShizukuInstall.State.READY) {
-            AlertDialog.Builder(this)
+            AlertDialog.Builder(this, R.style.Theme_Hermes_Dialog)
                 .setTitle("Проверка установки")
                 .setMessage(
                     "Нужен Shizuku с выданным доступом — только у него есть право менять эти " +
@@ -457,7 +457,7 @@ class MainActivity : FragmentActivity(), SessionsFragment.Host, ChatFragment.Hos
             return
         }
         ShizukuInstall.verifierState(this) { state ->
-            AlertDialog.Builder(this)
+            AlertDialog.Builder(this, R.style.Theme_Hermes_Dialog)
                 .setTitle("Проверка установки")
                 .setMessage(
                     "Система отвечает:\n$state\n\n" +
@@ -544,7 +544,7 @@ class MainActivity : FragmentActivity(), SessionsFragment.Host, ChatFragment.Hos
     }
 
     private fun logDialog(text: String) {
-        AlertDialog.Builder(this)
+        AlertDialog.Builder(this, R.style.Theme_Hermes_Dialog)
             .setTitle("Лог")
             .setMessage(text)
             .setPositiveButton("Копировать") { _, _ -> copyToClipboard(text) }
@@ -599,16 +599,17 @@ class MainActivity : FragmentActivity(), SessionsFragment.Host, ChatFragment.Hos
     }
 
     private fun askLogout() {
-        AlertDialog.Builder(this)
-            .setTitle(R.string.logout)
-            .setMessage(api.base)
-            .setPositiveButton(R.string.logout) { _, _ ->
-                api.forget()
-                startActivity(Intent(this, LoginActivity::class.java))
-                finish()
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
+        Sheet.confirm(
+            this,
+            title = getString(R.string.logout) + "?",
+            message = api.base,
+            positive = getString(R.string.logout),
+            danger = true
+        ) {
+            api.forget()
+            startActivity(Intent(this, LoginActivity::class.java))
+            finish()
+        }
     }
 
     // ── Updates and notifications ────────────────────────────────────────────
@@ -621,7 +622,7 @@ class MainActivity : FragmentActivity(), SessionsFragment.Host, ChatFragment.Hos
                 !manual -> Unit
                 // Say which failure it was. "Не удалось проверить" covered an
                 // expired session, a 302 to /login and a dead network alike.
-                code == 302 || code == 401 || code == 403 -> AlertDialog.Builder(this@MainActivity)
+                code == 302 || code == 401 || code == 403 -> AlertDialog.Builder(this@MainActivity, R.style.Theme_Hermes_Dialog)
                     .setTitle("Проверка обновлений")
                     .setMessage("Сервер не пустил: код $code, сеанс истёк.\n\nВыйди и войди заново — тогда проверка заработает.")
                     .setPositiveButton("Выйти") { _, _ -> askLogout() }
@@ -630,7 +631,7 @@ class MainActivity : FragmentActivity(), SessionsFragment.Host, ChatFragment.Hos
                 code <= 0 -> Toast.makeText(
                     this@MainActivity, "Нет связи с сервером (${api.base})", Toast.LENGTH_LONG
                 ).show()
-                else -> AlertDialog.Builder(this@MainActivity)
+                else -> AlertDialog.Builder(this@MainActivity, R.style.Theme_Hermes_Dialog)
                     .setTitle("Проверка обновлений")
                     .setMessage("Сервер ответил кодом $code, разобрать version.json не удалось.")
                     .setNegativeButton("Закрыть", null)

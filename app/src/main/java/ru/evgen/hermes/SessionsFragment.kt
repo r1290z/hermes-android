@@ -428,16 +428,20 @@ class SessionsFragment : Fragment(R.layout.fragment_sessions) {
         val items = arrayOf<CharSequence>(
             pinLabel, getString(R.string.rename), getString(R.string.archive_action), getString(R.string.delete)
         )
-        AlertDialog.Builder(requireContext())
-            .setTitle(session.title)
-            .setItems(items) { _, which ->
-                when (which) {
-                    0 -> scope.launch {
+        Sheet.show(
+            requireContext(),
+            title = session.title,
+            subtitle = session.preview.take(90),
+            items = listOf(
+                Sheet.Item(items[0].toString()) {
+                    scope.launch {
                         withContext(Dispatchers.IO) { api.setPinned(session.id, !session.pinned) }
                         load(force = true)
                     }
-                    1 -> askRename(session)
-                    2 -> scope.launch {
+                },
+                Sheet.Item(items[1].toString()) { askRename(session) },
+                Sheet.Item(items[2].toString()) {
+                    scope.launch {
                         val ok = withContext(Dispatchers.IO) { api.setArchived(session.id, true) }
                         if (ok) {
                             ArchiveStore.add(requireContext(), session.id, session.title)
@@ -446,11 +450,10 @@ class SessionsFragment : Fragment(R.layout.fragment_sessions) {
                             Toast.makeText(requireContext(), R.string.archived_toast, Toast.LENGTH_SHORT).show()
                         }
                     }
-                    3 -> askDelete(session)
-                }
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
+                },
+                Sheet.Item(items[3].toString(), danger = true) { askDelete(session) }
+            )
+        )
     }
 
     private fun askRename(session: Session) {
@@ -459,7 +462,7 @@ class SessionsFragment : Fragment(R.layout.fragment_sessions) {
             setSingleLine(true)
             setPadding(48, 32, 48, 32)
         }
-        AlertDialog.Builder(requireContext())
+        AlertDialog.Builder(requireContext(), R.style.Theme_Hermes_Dialog)
             .setTitle(R.string.rename)
             .setView(field)
             .setPositiveButton(android.R.string.ok) { _, _ ->
@@ -475,21 +478,22 @@ class SessionsFragment : Fragment(R.layout.fragment_sessions) {
     }
 
     private fun askDelete(session: Session) {
-        AlertDialog.Builder(requireContext())
-            .setTitle(R.string.delete)
-            .setMessage(session.title)
-            .setPositiveButton(R.string.delete) { _, _ ->
-                scope.launch {
-                    val ok = withContext(Dispatchers.IO) { api.deleteSession(session.id) }
-                    if (ok) {
-                        all.removeAll { it.id == session.id }
-                        applyFilter()
-                        Toast.makeText(requireContext(), R.string.deleted, Toast.LENGTH_SHORT).show()
-                    }
+        Sheet.confirm(
+            requireContext(),
+            title = getString(R.string.delete) + "?",
+            message = session.title,
+            positive = getString(R.string.delete),
+            danger = true
+        ) {
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) { api.deleteSession(session.id) }
+                if (ok) {
+                    all.removeAll { it.id == session.id }
+                    applyFilter()
+                    Toast.makeText(requireContext(), R.string.deleted, Toast.LENGTH_SHORT).show()
                 }
             }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
+        }
     }
 
     private fun hideKeyboard() {

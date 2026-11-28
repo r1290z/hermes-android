@@ -147,7 +147,7 @@ class StatusBar(
             appendLine("— протокол —")
             append(Diag.tail(30).ifEmpty { "пусто" })
         }
-        val dialog = AlertDialog.Builder(activity)
+        val dialog = AlertDialog.Builder(activity, R.style.Theme_Hermes_Dialog)
             .setTitle("Состояние")
             .setMessage(body)
             .setPositiveButton("Закрыть", null)

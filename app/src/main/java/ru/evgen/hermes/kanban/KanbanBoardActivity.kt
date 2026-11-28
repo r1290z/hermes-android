@@ -194,7 +194,7 @@ class KanbanBoardActivity : Activity() {
             hint = getString(R.string.kanban_token_hint)
             setPadding(48, 32, 48, 32)
         }
-        AlertDialog.Builder(this)
+        AlertDialog.Builder(this, R.style.Theme_Hermes_Dialog)
             .setTitle(R.string.kanban_token_title)
             .setMessage(R.string.kanban_token_message)
             .setView(field)

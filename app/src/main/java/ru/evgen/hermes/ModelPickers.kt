@@ -32,7 +32,7 @@ class ModelPickerDialog(
     providers: List<ApiClient.ModelProvider>,
     private val current: String?,
     private val onPick: (String) -> Unit
-) : AlertDialog.Builder(activity) {
+) : AlertDialog.Builder(activity, R.style.Theme_Hermes_Dialog) {
 
     private class Row(val isHeader: Boolean, val text: String, val slug: String, val provider: String)
 
@@ -128,7 +128,7 @@ class ModesDialog(
     private val api: ApiClient,
     private val sessionId: String,
     private val onSet: (key: String, value: String) -> Unit
-) : AlertDialog.Builder(activity) {
+) : AlertDialog.Builder(activity, R.style.Theme_Hermes_Dialog) {
 
     private val box = LinearLayout(activity).apply {
         orientation = LinearLayout.VERTICAL
@@ -213,7 +213,7 @@ class ModesDialog(
             orientation = LinearLayout.VERTICAL
             setOnClickListener {
                 val options = arrayOf("off", "low", "medium", "high")
-                AlertDialog.Builder(activity)
+                AlertDialog.Builder(activity, R.style.Theme_Hermes_Dialog)
                     .setSingleChoiceItems(options, options.indexOf(current.tag)) { d, which ->
                         onSet("reasoning", options[which])
                         current.text = labelOf("reasoning", options[which])
@@ -256,7 +256,7 @@ class ModesDialog(
             addView(warn)
             setOnClickListener {
                 val options = arrayOf("manual", "smart", "off")
-                AlertDialog.Builder(activity)
+                AlertDialog.Builder(activity, R.style.Theme_Hermes_Dialog)
                     .setSingleChoiceItems(options.map { labelOf("approvals", it) }.toTypedArray(),
                         options.indexOf(label.tag)) { d, which ->
                         onSet("approvals.mode", options[which])

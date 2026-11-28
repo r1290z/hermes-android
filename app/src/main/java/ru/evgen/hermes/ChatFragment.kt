@@ -775,16 +775,15 @@ class ChatFragment : Fragment() {
             getString(R.string.attach_photo),
             getString(R.string.attach_file)
         )
-        AlertDialog.Builder(requireContext())
-            .setTitle(R.string.attach_menu_title)
-            .setItems(options) { _, which ->
-                when (which) {
-                    0 -> takePhoto()
-                    1 -> pickImage()
-                    else -> pickFile()
-                }
-            }
-            .show()
+        Sheet.show(
+            requireContext(),
+            title = getString(R.string.attach_menu_title),
+            items = listOf(
+                Sheet.Item(options[0]) { takePhoto() },
+                Sheet.Item(options[1]) { pickImage() },
+                Sheet.Item(options[2]) { pickFile() }
+            )
+        )
     }
 
     /** Set while the camera is open: the file it must write into. */
@@ -974,7 +973,7 @@ class ChatFragment : Fragment() {
      */
     private fun confirmFile(picked: PendingFile) {
         val size = formatFileSize(picked.size)
-        AlertDialog.Builder(requireContext())
+        AlertDialog.Builder(requireContext(), R.style.Theme_Hermes_Dialog)
             .setTitle(R.string.attach_file)
             .setMessage(getString(R.string.file_send_confirm, picked.name, size))
             .setPositiveButton(R.string.file_attach_only) { _, _ ->
@@ -1380,7 +1379,7 @@ class ChatFragment : Fragment() {
         val key = fileRowKey
         if (key != null) adapter.setUserFileNote(key, "📎 ${file.name} — $msg")
         status.text = msg
-        val retry = AlertDialog.Builder(requireContext())
+        val retry = AlertDialog.Builder(requireContext(), R.style.Theme_Hermes_Dialog)
             .setTitle(R.string.retry)
             .setMessage("${file.name}: $msg")
             .setPositiveButton(R.string.retry) { _, _ ->
@@ -1712,27 +1711,29 @@ class ChatFragment : Fragment() {
             getString(R.string.export_chat),
             getString(R.string.delete)
         )
-        AlertDialog.Builder(requireContext())
-            .setTitle(title.text)
-            .setItems(items) { _, which ->
-                when (which) {
-                    0 -> askRename(id)
-                    1 -> scope.launch {
+        Sheet.show(
+            requireContext(),
+            title = title.text.toString(),
+            items = listOf(
+                Sheet.Item(items[0].toString()) { askRename(id) },
+                Sheet.Item(items[1].toString()) {
+                    scope.launch {
                         withContext(Dispatchers.IO) { api.setPinned(id, true) }
                         Toast.makeText(context, R.string.pin, Toast.LENGTH_SHORT).show()
                     }
-                    2 -> showModes()
-                    3 -> startActivity(
+                },
+                Sheet.Item(items[2].toString()) { showModes() },
+                Sheet.Item(items[3].toString()) {
+                    startActivity(
                         Intent(requireContext(), AgentsActivity::class.java)
                             .putExtra(AgentsActivity.EXTRA_SESSION_ID, id)
                     )
-                    4 -> readAloud()
-                    5 -> exportChat(id)
-                    6 -> askDelete(id)
-                }
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
+                },
+                Sheet.Item(items[4].toString()) { readAloud() },
+                Sheet.Item(items[5].toString()) { exportChat(id) },
+                Sheet.Item(items[6].toString(), danger = true) { askDelete(id) }
+            )
+        )
     }
 
     /** Android's own engine, not the gateway's: it works offline, needs no audio
@@ -1811,7 +1812,7 @@ class ChatFragment : Fragment() {
             setSingleLine(true)
             setPadding(48, 32, 48, 32)
         }
-        AlertDialog.Builder(requireContext())
+        AlertDialog.Builder(requireContext(), R.style.Theme_Hermes_Dialog)
             .setTitle(R.string.rename)
             .setView(field)
             .setPositiveButton(android.R.string.ok) { _, _ ->
@@ -1827,20 +1828,21 @@ class ChatFragment : Fragment() {
     }
 
     private fun askDelete(id: String) {
-        AlertDialog.Builder(requireContext())
-            .setTitle(R.string.delete)
-            .setMessage(title.text)
-            .setPositiveButton(R.string.delete) { _, _ ->
-                scope.launch {
-                    val ok = withContext(Dispatchers.IO) { api.deleteSession(id) }
-                    if (ok) {
-                        Toast.makeText(context, R.string.deleted, Toast.LENGTH_SHORT).show()
-                        goBackToList()
-                    }
+        Sheet.confirm(
+            requireContext(),
+            title = getString(R.string.delete) + "?",
+            message = title.text.toString(),
+            positive = getString(R.string.delete),
+            danger = true
+        ) {
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) { api.deleteSession(id) }
+                if (ok) {
+                    Toast.makeText(context, R.string.deleted, Toast.LENGTH_SHORT).show()
+                    goBackToList()
                 }
             }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
+        }
     }
 
     // ── Plumbing ─────────────────────────────────────────────────────────────

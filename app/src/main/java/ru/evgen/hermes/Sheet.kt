@@ -135,4 +135,37 @@ object Sheet {
 
     private fun dp(context: Context, value: Int): Int =
         (value * context.resources.displayMetrics.density).toInt()
+
+    /**
+     * A confirmation, in the same panel as everything else.
+     *
+     * AlertDialog could be themed, but the platform draws its own panel and its own
+     * button bar — which is why the dialogs still looked foreign after the theme was
+     * applied. Building it from the sheet gives the same surface, typography and
+     * spacing as the rest of the app, with no platform styling left to fight.
+     */
+    fun confirm(
+        context: Context,
+        title: String,
+        message: String = "",
+        positive: String,
+        negative: String = "Отмена",
+        danger: Boolean = false,
+        onYes: () -> Unit
+    ) {
+        show(
+            context,
+            title = title,
+            note = message,
+            items = listOf(
+                Item(positive, danger = danger, onClick = onYes),
+                Item(negative)
+            )
+        )
+    }
+
+    /** Information with one way out — a status panel, not a question. */
+    fun info(context: Context, title: String, message: String) {
+        show(context, title = title, note = message, items = listOf(Item("Закрыть")))
+    }
 }
