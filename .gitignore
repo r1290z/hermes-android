@@ -3,3 +3,6 @@ build/
 local.properties
 keystore.properties
 *.jks
+
+# one-line "user@host" of the build machine — never commit it
+.build-host
