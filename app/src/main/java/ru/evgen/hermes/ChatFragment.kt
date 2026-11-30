@@ -419,10 +419,16 @@ class ChatFragment : Fragment() {
         if (id != sessionId) {
             saveDraft() // the draft belongs to the session it was typed in
             clearStagedAttachments()
+            // A turn streaming in the session we are leaving must not follow us here:
+            // `streaming` stayed true, so the header kept offering «Стоп» in a chat
+            // that had nothing to stop. That is the reported bug — a turn running in
+            // one session, the stop chip showing in another.
+            detachFromTurn()
             sessionId = id
             currentSessionId = id
             // The flag belonged to the previous session's turn.
             serverRunning = false
+            updateSendState()
             this.title.text = title ?: getString(R.string.new_session)
             adapter.submit(emptyList(), keepPending = false)
             olderOffset = 0
@@ -441,6 +447,24 @@ class ChatFragment : Fragment() {
         loadHistory()
         startLive(id)
         renderEmptyState()
+    }
+
+    /**
+     * Stops watching the current turn without stopping it on the server.
+     *
+     * The run lives in the gateway, not in this screen: cancelling the listener only
+     * stops the stream being drawn, and the answer still lands in the session that
+     * owns the turn (the list shows it as unread). What must not survive is the local
+     * state — leaving `streaming` true painted a «Стоп» chip in whatever chat was
+     * opened next.
+     */
+    private fun detachFromTurn() {
+        if (!streaming) return
+        Diag.log("turn", "переключение сеанса — отписываюсь от стрима")
+        streamJob?.cancel()
+        streamJob = null
+        streaming = false
+        streamingSessionId = null
     }
 
     /**
@@ -463,9 +487,7 @@ class ChatFragment : Fragment() {
         // and its answer lands in the old session (where the list shows it as
         // unread). Leaving `streaming` true would block typing into the new chat.
         if (streaming) {
-            streamJob?.cancel()
-            streaming = false
-        streamingSessionId = null
+            detachFromTurn()
             updateSendState()
         }
         // Stop receiving the old session's events: they would otherwise land in
@@ -1901,7 +1923,9 @@ class ChatFragment : Fragment() {
     // ── Plumbing ─────────────────────────────────────────────────────────────
 
     private fun updateSendState() {
-        val turnActive = streaming || serverRunning
+        // Ownership, not just the flags: a stream started in another session must not
+        // paint «Стоп» here (see TurnOwnership).
+        val turnActive = TurnOwnership.active(streamingSessionId, sessionId, serverRunning)
         send.setImageResource(R.drawable.ic_send)
         send.contentDescription = getString(if (turnActive) R.string.steer else R.string.send)
         stop.visibility = if (turnActive) View.VISIBLE else View.GONE
