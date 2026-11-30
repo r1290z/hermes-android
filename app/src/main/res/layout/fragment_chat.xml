@@ -54,6 +54,7 @@
             android:layout_width="wrap_content"
             android:layout_height="32dp"
             android:layout_marginEnd="4dp"
+            android:maxWidth="104dp"
             android:background="@drawable/bg_chip"
             android:drawableStart="@drawable/ic_model"
             android:drawablePadding="6dp"
@@ -65,6 +66,25 @@
             android:paddingEnd="10dp"
             android:textColor="?attr/textSecondary"
             android:textSize="12sp" />
+
+        <!-- Stop lives in the header, not next to send. In the composer it sat a
+             thumb-width from "отправить" and was hit by accident while typing; up
+             here it is deliberate, and it reads as a state ("this chat is working")
+             rather than as one of two send-shaped buttons. -->
+        <TextView
+            android:id="@+id/btnStop"
+            android:layout_width="wrap_content"
+            android:layout_height="32dp"
+            android:layout_marginEnd="4dp"
+            android:background="@drawable/bg_stop_chip"
+            android:gravity="center"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:text="@string/stop"
+            android:textColor="?attr/errorColor"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
 
         <ImageButton
             android:id="@+id/btnSearch"
@@ -305,20 +325,6 @@
             android:textColorHint="?attr/textSecondary"
             android:textSize="15sp"
             android:autofillHints="" />
-
-        <!-- Stop while a turn runs. It used to be the send button turning into a
-             stop icon, which made "send" and "stop" the same target: a message typed
-             during a running turn stopped the turn instead of being sent. -->
-        <ImageButton
-            android:id="@+id/btnStop"
-            android:layout_width="40dp"
-            android:layout_height="48dp"
-            android:layout_marginStart="2dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/stop"
-            android:src="@drawable/ic_stop"
-            android:tint="?attr/errorColor"
-            android:visibility="gone" />
 
         <ImageButton
             android:id="@+id/btnSend"

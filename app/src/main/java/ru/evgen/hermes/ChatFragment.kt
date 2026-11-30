@@ -72,7 +72,7 @@ class ChatFragment : Fragment() {
     private val slashRows = 6
     private lateinit var send: ImageButton
     private lateinit var steer: ImageButton
-    private lateinit var stop: ImageButton
+    private lateinit var stop: android.widget.TextView
     private lateinit var title: TextView
     private lateinit var status: TextView
     private lateinit var adapter: ChatAdapter
