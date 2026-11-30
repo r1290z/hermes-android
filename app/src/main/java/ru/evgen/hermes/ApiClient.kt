@@ -701,6 +701,41 @@ class ApiClient private constructor(context: Context) {
         JSONObject(raw).optInt("message_count", -1)
     }.getOrDefault(-1)
 
+    /**
+     * One session row as the server sees it.
+     *
+     * Needed for a single question the chat could not answer before: is a turn running
+     * in this session right now? The composer only knew about turns this screen
+     * started, so a turn begun on the computer (or before the app restarted) offered no
+     * way to stop it.
+     */
+    fun session(sessionId: String): Session? = runCatching {
+        val raw = get("/api/sessions/$sessionId") ?: return null
+        Session.from(JSONObject(raw), includeArchived = true)
+    }.getOrNull()
+
+    /**
+     * Whether a turn is running in this session right now.
+     *
+     * NOT via [Session.from]: the single-session endpoint omits `is_active` (it comes
+     * back JSON null, measured — the LIST endpoint includes it, the single one does
+     * not), so the row parser reports every session as idle here and a stop button fed
+     * by it would never appear. What the single endpoint does carry is the agent's
+     * activity stamp and its timestamp, which is enough: a stale stamp cannot be
+     * trusted (a killed turn leaves it behind), but a fresh one with a description is
+     * exactly "working".
+     */
+    fun sessionRunning(sessionId: String): Boolean = runCatching {
+        val raw = get("/api/sessions/$sessionId") ?: return false
+        val o = JSONObject(raw)
+        val active = o.optBoolean("is_active", false)
+        val desc = if (o.isNull("last_activity_description")) ""
+        else o.optString("last_activity_description").trim()
+        val at = o.optDouble("last_activity_at", 0.0)
+        val fresh = at > 0 && System.currentTimeMillis() / 1000.0 - at < 120
+        fresh && (active || desc.isNotEmpty())
+    }.getOrDefault(false)
+
     /** Window of messages around a row. The endpoint anchors on a USER row
      *  ("Prompt not found" for anything else), so callers pass the nearest
      *  user message at or before the target. `limit` is capped at 120 by the

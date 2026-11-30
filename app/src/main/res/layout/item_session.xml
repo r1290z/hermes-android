@@ -70,6 +70,25 @@
                 android:textSize="9sp"
                 android:textStyle="bold"
                 android:visibility="gone" />
+
+            <!-- Stop, on the row itself: a turn started from the computer (or from
+                 this phone before the app was restarted) could not be stopped without
+                 opening the chat and hoping its composer knew a turn was running. -->
+            <TextView
+                android:id="@+id/btnStop"
+                android:layout_width="wrap_content"
+                android:layout_height="26dp"
+                android:layout_gravity="center_vertical"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/bg_stop_chip"
+                android:gravity="center"
+                android:paddingStart="9dp"
+                android:paddingEnd="9dp"
+                android:text="@string/stop"
+                android:textColor="@color/error_text"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
         </LinearLayout>
 
         <TextView

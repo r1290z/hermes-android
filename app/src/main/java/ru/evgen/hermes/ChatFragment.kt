@@ -84,6 +84,14 @@ class ChatFragment : Fragment() {
     private var sessionId: String? = null
     private var streaming = false
 
+    /**
+     * The server says a turn is running here, even though this screen is not the one
+     * streaming it — a turn started on the computer, or one that outlived an app
+     * restart. Without this the composer showed "send" and the turn could not be
+     * stopped from the chat that was looking right at it.
+     */
+    private var serverRunning = false
+
     // ── In-chat search ────────────────────────────────────────────────────────
     // The gateway has no per-session message search (GET /api/sessions/search
     // matches SESSIONS, not messages, and returns no message ids), so search
@@ -330,7 +338,7 @@ class ChatFragment : Fragment() {
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
         })
-        send.setOnClickListener { if (streaming) stopTurn() else submit() }
+        send.setOnClickListener { if (streaming || serverRunning) stopTurn() else submit() }
         steer.setOnClickListener { steerDuringTurn() }
         attach.setOnClickListener { showAttachMenu() }
         mic.setOnClickListener { startSpeech() }
@@ -407,6 +415,8 @@ class ChatFragment : Fragment() {
             clearStagedAttachments()
             sessionId = id
             currentSessionId = id
+            // The flag belonged to the previous session's turn.
+            serverRunning = false
             this.title.text = title ?: getString(R.string.new_session)
             adapter.submit(emptyList(), keepPending = false)
             olderOffset = 0
@@ -494,14 +504,31 @@ class ChatFragment : Fragment() {
             val attached = withContext(Dispatchers.IO) {
                 api.attach(id) { event -> onEvent(event) }
             }
+            // Ask once, on the IO thread: does the server consider a turn to be
+            // running here? This is what enables the stop button on a chat that is
+            // not the one streaming the turn.
+            serverRunning = withContext(Dispatchers.IO) { api.sessionRunning(id) }
+            if (serverRunning) Diag.log("stop", "ход идёт на сервере, кнопка «стоп» доступна")
+            updateSendState()
             if (attached) {
                 // A running turn means the stream will do the work; nothing was
                 // missed, but the history may be ahead of what we rendered.
                 loadHistory(keepScroll = true)
             }
+            var tick = 0
             while (true) {
                 delay(3000)
                 if (streaming) continue
+                // Every fourth tick (~12 s) ask whether a turn is running here. Cheap
+                // enough to keep the stop button honest when the turn was started on
+                // the computer, and it is the only way this screen can know.
+                if (++tick % 4 == 0) {
+                    val runningNow = withContext(Dispatchers.IO) { api.sessionRunning(id) }
+                    if (runningNow != serverRunning) {
+                        serverRunning = runningNow
+                        updateSendState()
+                    }
+                }
                 val newest = withContext(Dispatchers.IO) { api.messages(id, 1) }.lastOrNull()
                     ?: continue
                 // Both sides must be truncated to Long. `lastSeenMs` is a Long built as
@@ -1531,6 +1558,7 @@ class ChatFragment : Fragment() {
 
             is ChatEvent.Error -> ui.post {
                 streaming = false
+                serverRunning = false
         streamingSessionId = null
                 updateSendState()
                 status.visibility = View.VISIBLE
@@ -1554,6 +1582,7 @@ class ChatFragment : Fragment() {
 
             is ChatEvent.Done -> ui.post {
                 streaming = false
+                serverRunning = false
         streamingSessionId = null
                 // The turn is over, so the protection is no longer needed and the
                 // card it holds is replaced by the answer notification below.
@@ -1617,10 +1646,20 @@ class ChatFragment : Fragment() {
         }, 80)
     }
 
+    /**
+     * Stops the turn.
+     *
+     * Two cases reach here: a turn this screen is streaming, and a turn the server says
+     * is running while this screen is only watching (started on the computer). Both
+     * send `session.interrupt`; only the first also cancels the local stream.
+     */
     private fun stopTurn() {
+        val wasRemote = serverRunning && !streaming
         streamJob?.cancel()
         streaming = false
+        serverRunning = false
         streamingSessionId = null
+        if (wasRemote) Diag.log("stop", "останавливаю ход, запущенный не с этого экрана")
         TurnWatchService.stop(requireContext())
         sessionId?.let { Running.finished(requireContext(), it) }
         updateSendState()
@@ -1848,13 +1887,14 @@ class ChatFragment : Fragment() {
     // ── Plumbing ─────────────────────────────────────────────────────────────
 
     private fun updateSendState() {
-        send.setImageResource(if (streaming) R.drawable.ic_stop else R.drawable.ic_send)
-        send.contentDescription = getString(if (streaming) R.string.stop else R.string.send)
+        val canStop = streaming || serverRunning
+        send.setImageResource(if (canStop) R.drawable.ic_stop else R.drawable.ic_send)
+        send.contentDescription = getString(if (canStop) R.string.stop else R.string.send)
         // While a turn runs, "stop" and "steer" are two separate side-by-side
         // actions — replacing one with the other (or hiding stop) loses one of
         // them, so both stay visible.
         steer.visibility = if (streaming) View.VISIBLE else View.GONE
-        send.alpha = if (streaming || input.text.isNotBlank() || pendingImage != null || pendingFile != null) 1f else 0.4f
+        send.alpha = if (canStop || input.text.isNotBlank() || pendingImage != null || pendingFile != null) 1f else 0.4f
     }
 
     private fun scrollToEnd(force: Boolean = true) {

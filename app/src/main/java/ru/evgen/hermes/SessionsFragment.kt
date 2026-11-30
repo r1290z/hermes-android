@@ -79,7 +79,8 @@ class SessionsFragment : Fragment(R.layout.fragment_sessions) {
 
         adapter = SessionAdapter(
             onOpen = { openChat(it) },
-            onLongPress = { session, _ -> showActions(session) }
+            onLongPress = { session, _ -> showActions(session) },
+            onStop = { session -> stopTurn(session) }
         )
         list.layoutManager = LinearLayoutManager(requireContext())
         list.adapter = adapter
@@ -428,11 +429,13 @@ class SessionsFragment : Fragment(R.layout.fragment_sessions) {
         val items = arrayOf<CharSequence>(
             pinLabel, getString(R.string.rename), getString(R.string.archive_action), getString(R.string.delete)
         )
-        Sheet.show(
-            requireContext(),
-            title = session.title,
-            subtitle = session.preview.take(90),
-            items = listOf(
+        val actions = ArrayList<Sheet.Item>()
+        if (session.running) {
+            actions.add(Sheet.Item("Остановить работу", "прервать текущий ход", danger = true) {
+                stopTurn(session)
+            })
+        }
+        actions.addAll(listOf(
                 Sheet.Item(items[0].toString()) {
                     scope.launch {
                         withContext(Dispatchers.IO) { api.setPinned(session.id, !session.pinned) }
@@ -452,8 +455,33 @@ class SessionsFragment : Fragment(R.layout.fragment_sessions) {
                     }
                 },
                 Sheet.Item(items[3].toString(), danger = true) { askDelete(session) }
-            )
+        ))
+        Sheet.show(
+            requireContext(),
+            title = session.title,
+            subtitle = session.preview.take(90),
+            items = actions
         )
+    }
+
+    /**
+     * Stops a turn running in [session].
+     *
+     * `session.interrupt` is the only way to stop a turn — `/stop` on the server kills
+     * background processes instead, which is a different thing. The row is refreshed
+     * from the server afterwards rather than being patched optimistically: a turn that
+     * had already finished would otherwise keep its pulse until the next poll.
+     */
+    private fun stopTurn(session: Session) {
+        Toast.makeText(requireContext(), "Останавливаю…", Toast.LENGTH_SHORT).show()
+        Diag.log("stop", "со строки списка: " + session.id.take(24))
+        scope.launch {
+            withContext(Dispatchers.IO) { api.stopTurn(session.id) }
+            // The turn ends on the server a moment later; give it that moment before
+            // asking for the list again, or the row still says "working".
+            delay(700)
+            load(force = true)
+        }
     }
 
     private fun askRename(session: Session) {

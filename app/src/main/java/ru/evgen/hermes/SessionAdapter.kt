@@ -15,7 +15,9 @@ import java.util.Locale
  *  on a phone meant scrolling past everything ever written. */
 class SessionAdapter(
     private val onOpen: (Session) -> Unit,
-    private val onLongPress: (Session, View) -> Unit
+    private val onLongPress: (Session, View) -> Unit,
+    /** Stop a turn running in this session, from the row itself. */
+    private val onStop: (Session) -> Unit = {}
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
     private val rows = mutableListOf<Row>()
@@ -101,6 +103,7 @@ class SessionAdapter(
         private val channel: TextView = view.findViewById(R.id.channel)
         private val unreadDot: View = view.findViewById(R.id.unreadDot)
         private val workingDot: PulseDot = view.findViewById(R.id.workingDot)
+        private val btnStop: TextView = view.findViewById(R.id.btnStop)
 
         fun bind(session: Session) {
             title.text = session.title
@@ -113,6 +116,10 @@ class SessionAdapter(
             unreadDot.visibility = if (session.unread && !session.running) View.VISIBLE else View.GONE
             workingDot.visibility = if (session.running) View.VISIBLE else View.GONE
             if (session.running) workingDot.start() else workingDot.stop()
+            // The chip exists only while a turn runs: on an idle row a "stop" button
+            // would be a control with nothing to stop.
+            btnStop.visibility = if (session.running) View.VISIBLE else View.GONE
+            btnStop.setOnClickListener { onStop(session) }
             itemView.setOnClickListener { onOpen(session) }
             itemView.setOnLongClickListener { v ->
                 onLongPress(session, v)
