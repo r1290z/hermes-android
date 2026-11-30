@@ -365,10 +365,49 @@ class MainActivity : FragmentActivity(), SessionsFragment.Host, ChatFragment.Hos
                 recreate()
             })
         }
+        // Look comes second: the colours decide the mood, the look decides whether the
+        // screens read as an app or as a HUD (Oma splits these too).
+        items.add(
+            Sheet.Item(
+                "Рисовка: " + Theme.currentLook(this).label,
+                Theme.currentLook(this).hint
+            ) { showLookPicker() }
+        )
+
         Sheet.show(
             this,
             title = "Оформление",
             subtitle = if (Theme.isChosen(this)) "выбрана вручную" else "по системе",
+            items = items
+        )
+    }
+
+    /**
+     * The look: how surfaces are drawn, independent of the palette.
+     *
+     * «Omarchy» is the ricing style — sharp corners, a hairline outline on every
+     * card, monospaced lowercase labels — taken from Oma's own default. It works over
+     * any of the three palettes, which is why it is a separate choice and not a
+     * fourth theme.
+     */
+    private fun showLookPicker() {
+        val current = Theme.currentLook(this)
+        val items = Theme.Look.values().map { look ->
+            Sheet.Item(
+                look.label + if (look == current) "  ✓" else "",
+                look.hint
+            ) {
+                if (look == current) return@Item
+                Theme.chooseLook(this, look)
+                Diag.log("theme", "рисовка: " + look.id)
+                HermesWidget.refresh(this)
+                recreate()
+            }
+        }
+        Sheet.show(
+            this,
+            title = "Рисовка",
+            subtitle = "поверх выбранной палитры",
             items = items
         )
     }

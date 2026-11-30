@@ -2,7 +2,6 @@ package ru.evgen.hermes
 
 import android.app.Activity
 import android.content.Context
-import android.content.res.Resources
 import android.graphics.drawable.Drawable
 import android.util.TypedValue
 
@@ -61,8 +60,30 @@ object Theme {
         val light: Boolean get() = this == LATTE
     }
 
+    /**
+     * How the app draws itself, independently of the colours.
+     *
+     * Oma keeps these apart too (style.toml vs theme.toml), and it is the right split:
+     * «Omarchy ricing» is a look — sharp corners, hairline outlines, monospaced labels —
+     * and it should work over any palette, not be a fourth palette.
+     */
+    enum class Look(
+        val id: String,
+        val label: String,
+        val hint: String,
+        val style: Int
+    ) {
+        CLEAN("clean", "Чистый", "ровные карточки, без рамок", 0),
+        RICING("ricing", "Omarchy", "резкие углы, обводка, моноширинный", R.style.Theme_Hermes_Look_Ricing);
+
+        companion object {
+            fun of(id: String?): Look = values().firstOrNull { it.id == id } ?: CLEAN
+        }
+    }
+
     private const val PREFS = "hermes_theme"
     private const val KEY = "palette"
+    private const val KEY_LOOK = "look"
 
     /** One themed context per palette, so resolving a colour allocates nothing. */
     private val themed = HashMap<Palette, Context>()
@@ -120,7 +141,50 @@ object Theme {
         // became a floating, inset window — "окно больше не во весь экран". Dialogs
         // get their palette from [dialogRes] at the point they are built.
         activity.setTheme(current(activity).style)
+        // The look is an overlay of custom attributes only (radius, stroke, label
+        // font) — it cannot touch window arguments, so it is safe here.
+        val look = currentLook(activity)
+        if (look.style != 0) activity.theme.applyStyle(look.style, true)
     }
+
+    /** The chosen look, defaulting to the flat one. */
+    fun currentLook(context: Context): Look = Look.of(
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_LOOK, null)
+    )
+
+    fun chooseLook(context: Context, look: Look) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(KEY_LOOK, look.id).apply()
+    }
+
+    /**
+     * Styles a label built in code: monospaced and lowercase in the ricing look.
+     *
+     * Call AFTER the text is set — lowercasing is applied to what is there. Layout
+     * labels get the same treatment from `android:fontFamily="?attr/labelFont"`; this
+     * is the path for rows, chips and headers created at runtime, which would
+     * otherwise stay in the sans face while the rest of the screen turned into a HUD.
+     */
+    fun label(view: android.widget.TextView) {
+        val context = view.context
+        view.typeface = labelFont(context)
+        if (labelsLowercase(context)) view.text = view.text.toString().lowercase()
+    }
+
+    /**
+     * A label font for views built in code.
+     *
+     * Layouts get it from `android:fontFamily="?attr/labelFont"`, but rows, chips and
+     * panel headers are built in Kotlin — without this they would stay in the sans
+     * face while the rest of the screen turned monospaced, which looks like a bug.
+     */
+    fun labelFont(context: Context): android.graphics.Typeface =
+        if (currentLook(context) == Look.RICING) android.graphics.Typeface.MONOSPACE
+        else android.graphics.Typeface.DEFAULT
+
+    /** True when labels are meant to read as a console: lowercase, monospaced. */
+    fun labelsLowercase(context: Context): Boolean =
+        currentLook(context) == Look.RICING
 
     /** The dialog style for the current palette (for `AlertDialog.Builder(ctx, …)`). */
     fun dialogRes(context: Context): Int = current(context).dialog
@@ -160,12 +224,4 @@ object Theme {
     fun drawable(context: Context, attr: Int): Drawable =
         android.graphics.drawable.ColorDrawable(color(context, attr))
 
-    /** Kept for the call sites that only need resources-independent picking. */
-    fun colorOrDefault(context: Context, attr: Int, fallback: Int): Int {
-        val c = color(context, attr)
-        return if (c == 0) fallback else c
-    }
-
-    @Suppress("unused")
-    private fun unusedResources(context: Context): Resources = context.resources
 }

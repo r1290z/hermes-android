@@ -121,6 +121,7 @@ class CapabilitiesActivity : Activity() {
         )) {
             val chip = TextView(this)
             chip.text = label
+            Theme.label(chip)
             chip.textSize = 14f
             chip.setPadding(dp(14), dp(8), dp(14), dp(8))
             val active = value == tab

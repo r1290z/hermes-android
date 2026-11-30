@@ -14,6 +14,11 @@
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
         <item name="android:colorAccent">?attr/accentColor</item>
+        <!-- Look defaults, overridden by a look overlay (see Look.* below). -->
+        <item name="cardRadius">11dp</item>
+        <item name="cardStrokeWidth">0dp</item>
+        <item name="cardStroke">@android:color/transparent</item>
+        <item name="labelFont">sans-serif</item>
     </style>
 
     <style name="Theme.Hermes.Chrome.Light" parent="@android:style/Theme.Material.Light.NoActionBar">
@@ -23,6 +28,30 @@
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>
         <item name="android:colorAccent">?attr/accentColor</item>
+        <item name="cardRadius">11dp</item>
+        <item name="cardStrokeWidth">0dp</item>
+        <item name="cardStroke">@android:color/transparent</item>
+        <item name="labelFont">sans-serif</item>
+    </style>
+
+    <!-- ═══ Look ════════════════════════════════════════════════════════════════
+         Applied as an overlay AFTER the palette, so it can be swapped without a
+         second set of palettes. It declares ONLY custom attributes — no
+         android:window* items — because an overlay carrying window arguments on
+         the activity makes the whole window float (that bug already happened once
+         with the dialog theme). -->
+    <style name="Theme.Hermes.Look" />
+
+    <style name="Theme.Hermes.Look.Clean" parent="Theme.Hermes.Look" />
+
+    <!-- Omarchy/Hyprland ricing: sharp corners, a hairline outline on every surface,
+         monospaced labels. Edge-cornered with 1px borders is what Oma's own default
+         («Edge») looks like; the monospace is what makes the screens read as a HUD
+         rather than a chat app. -->
+    <style name="Theme.Hermes.Look.Ricing" parent="Theme.Hermes.Look">
+        <item name="cardRadius">4dp</item>
+        <item name="cardStrokeWidth">1dp</item>
+        <item name="labelFont">monospace</item>
     </style>
 
     <!-- ═══ Palettes ════════════════════════════════════════════════════════════

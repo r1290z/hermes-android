@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A card whose shape and outline come from the LOOK, and whose colours come from
+     the PALETTE. That split is Oma's own (style.toml vs theme.toml): «рисовка» and
+     «цвета» are chosen separately, so three palettes do not become six themes. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="?attr/cardBg" />
+    <corners android:radius="?attr/cardRadius" />
+    <stroke android:width="?attr/cardStrokeWidth" android:color="?attr/cardStroke" />
+</shape>

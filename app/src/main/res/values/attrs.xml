@@ -24,4 +24,14 @@
     <attr name="toolBg" format="color" />
     <attr name="toolText" format="color" />
     <attr name="errorColor" format="color" />
+
+    <!-- ── Look, not palette ──────────────────────────────────────────────────
+         Oma's style layer is separate from its colours: border width, corner
+         scale and gaps come from style.toml and apply to every palette. These
+         four do the same job here, so «рисовка» can be switched independently of
+         the three colour schemes. -->
+    <attr name="cardRadius" format="dimension" />
+    <attr name="cardStrokeWidth" format="dimension" />
+    <attr name="cardStroke" format="color" />
+    <attr name="labelFont" format="string" />
 </resources>

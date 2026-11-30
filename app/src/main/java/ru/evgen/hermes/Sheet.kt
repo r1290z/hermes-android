@@ -118,6 +118,7 @@ object Sheet {
 
         val label = TextView(context)
         label.text = item.label
+        Theme.label(label)
         label.textSize = 16f
         label.setTextColor(
             Theme.color(context, 
@@ -133,6 +134,7 @@ object Sheet {
         if (item.subtitle.isNotBlank()) {
             val sub = TextView(context)
             sub.text = item.subtitle
+            Theme.label(sub)
             sub.textSize = 12f
             sub.setTextColor(Theme.color(context, R.attr.textSecondary))
             sub.setPadding(0, dp(context, 2), 0, 0)

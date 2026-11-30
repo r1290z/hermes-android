@@ -373,6 +373,7 @@ class WidgetsFragment : Fragment(R.layout.fragment_widgets) {
             .inflate(R.layout.widget_notifications, tiles, false)
         val title = card.findViewById<TextView>(R.id.notifTitle)
         title.text = "Уведомления · " + alerts.size
+        Theme.label(title)
 
         val list = card.findViewById<LinearLayout>(R.id.notifList)
         val shown = if (alertsExpanded) alerts else alerts.take(ALERTS_COLLAPSED)
@@ -409,7 +410,8 @@ class WidgetsFragment : Fragment(R.layout.fragment_widgets) {
     private fun alertRow(parent: LinearLayout, session: Session): View {
         val row = LayoutInflater.from(requireContext())
             .inflate(R.layout.item_notification, parent, false)
-        row.findViewById<TextView>(R.id.notifName).text = session.title
+        val name = row.findViewById<TextView>(R.id.notifName)
+        name.text = session.title
         row.findViewById<TextView>(R.id.notifWhen).text = Unread.whenText(session.lastActive)
         row.findViewById<TextView>(R.id.notifPreview).text = Unread.line(session)
         row.setOnClickListener {
@@ -540,10 +542,13 @@ class WidgetsFragment : Fragment(R.layout.fragment_widgets) {
         for (item in items) {
             val view = LayoutInflater.from(requireContext())
                 .inflate(R.layout.item_widget_tile, row, false)
-            view.findViewById<TextView>(R.id.label).text = item.label
+            val label = view.findViewById<TextView>(R.id.label)
+            label.text = item.label
+            Theme.label(label)
             view.findViewById<TextView>(R.id.value).text = item.value
             val sub = view.findViewById<TextView>(R.id.sub)
             sub.text = item.sub
+            Theme.label(sub)
             sub.visibility = if (item.sub.isBlank()) View.GONE else View.VISIBLE
             view.setOnClickListener { item.onClick() }
             val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)

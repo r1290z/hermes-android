@@ -61,7 +61,7 @@
         android:layout_marginStart="16dp"
         android:layout_marginTop="8dp"
         android:layout_marginEnd="16dp"
-        android:background="?attr/cardBg"
+        android:background="@drawable/bg_card"
         android:hint="@string/capabilities_search"
         android:imeOptions="actionSearch"
         android:inputType="text"
