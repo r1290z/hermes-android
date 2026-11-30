@@ -496,8 +496,12 @@ class ChatFragment : Fragment() {
         // unread). Leaving `streaming` true would block typing into the new chat.
         if (streaming) {
             detachFromTurn()
-            updateSendState()
         }
+        // `serverRunning` described the session we are leaving. Kept, it made the
+        // composer ask "куда отправить?" in a chat that has no session and no turn —
+        // and both answers need an id, so the message simply went nowhere.
+        serverRunning = false
+        updateSendState()
         // Stop receiving the old session's events: they would otherwise land in
         // the empty transcript of a chat that has no session yet. The socket
         // itself stays up, so a turn started earlier still completes and notifies.
@@ -1300,7 +1304,10 @@ class ChatFragment : Fragment() {
         // A turn is running. The text can go into it or wait behind it, and both are
         // legitimate — deciding for the user (which is what this used to do) made one
         // of the two impossible.
-        if (streaming || serverRunning) {
+        //
+        // Only when there IS a session: steer and queue are session-scoped RPCs, so in
+        // a new chat both answers would be dead ends and the message would vanish.
+        if (TurnOwnership.canRoute(sessionId, streaming, serverRunning)) {
             Diag.log("turn", "ход идёт — спрашиваю, куда отправить")
             askSendMode()
             return

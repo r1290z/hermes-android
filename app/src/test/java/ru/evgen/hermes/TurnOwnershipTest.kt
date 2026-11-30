@@ -46,4 +46,21 @@ class TurnOwnershipTest {
         assertFalse(TurnOwnership.active("A", "B", serverRunning = false))
         assertTrue(TurnOwnership.active("A", "A", serverRunning = false))
     }
+
+    @Test
+    fun `a new chat never routes into a turn`() {
+        // The reported bug: after a turn in another chat, «Новый сеанс» would not send
+        // anything, because the composer asked "куда отправить?" — and both answers
+        // are session-scoped RPCs with no session to scope to.
+        assertFalse(TurnOwnership.canRoute(null, streaming = false, serverRunning = false))
+        assertFalse(TurnOwnership.canRoute(null, streaming = false, serverRunning = true))
+        assertFalse(TurnOwnership.canRoute(null, streaming = true, serverRunning = true))
+    }
+
+    @Test
+    fun `a chat with a session routes while a turn runs`() {
+        assertTrue(TurnOwnership.canRoute("A", streaming = true, serverRunning = false))
+        assertTrue(TurnOwnership.canRoute("A", streaming = false, serverRunning = true))
+        assertFalse(TurnOwnership.canRoute("A", streaming = false, serverRunning = false))
+    }
 }

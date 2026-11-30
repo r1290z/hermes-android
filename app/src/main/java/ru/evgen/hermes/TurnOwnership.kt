@@ -28,4 +28,15 @@ object TurnOwnership {
         val streamingHere = streamingSession != null && streamingSession == currentSession
         return streamingHere || (serverRunning && currentSession != null)
     }
+
+    /**
+     * Whether a send should be routed into the running turn instead of starting a new
+     * one.
+     *
+     * False for a chat with no session ever: steer and queue are session-scoped RPCs,
+     * so asking there gives two answers that both do nothing. That was a real bug —
+     * after a turn in one chat, «Новый сеанс» would not send anything at all.
+     */
+    fun canRoute(currentSession: String?, streaming: Boolean, serverRunning: Boolean): Boolean =
+        currentSession != null && (streaming || serverRunning)
 }
