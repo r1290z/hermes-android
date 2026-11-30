@@ -343,9 +343,17 @@ class ChatFragment : Fragment() {
         // Send always sends. While a turn runs the text is poured into it (steer);
         // stopping is a separate button, because one target could not mean both —
         // a message typed during a running turn stopped the turn instead of going out.
-        send.setOnClickListener { if (streaming || serverRunning) steerDuringTurn() else submit() }
+        send.setOnClickListener { submit() }
         stop.setOnClickListener { stopTurn() }
-        steer.setOnClickListener { steerDuringTurn() }
+        steer.setOnClickListener {
+            val text = input.text.toString().trim()
+            if (text.isEmpty()) return@setOnClickListener
+            if (pendingFile != null || pendingImage != null) {
+                Toast.makeText(context, R.string.steer_no_attachments, Toast.LENGTH_LONG).show()
+                return@setOnClickListener
+            }
+            steerDuringTurn(text)
+        }
         attach.setOnClickListener { showAttachMenu() }
         mic.setOnClickListener { startSpeech() }
 
@@ -1289,12 +1297,12 @@ class ChatFragment : Fragment() {
             runSlash(text)
             return
         }
-        // A turn is running: the text belongs to it. Silently returning (the old
-        // behaviour) left the message in the field with nothing on screen and no
-        // explanation, which read as "the app lost my message".
+        // A turn is running. The text can go into it or wait behind it, and both are
+        // legitimate — deciding for the user (which is what this used to do) made one
+        // of the two impossible.
         if (streaming || serverRunning) {
-            Diag.log("turn", "ход идёт — отправляю текст в него (steer)")
-            steerDuringTurn()
+            Diag.log("turn", "ход идёт — спрашиваю, куда отправить")
+            askSendMode()
             return
         }
         if (text.isEmpty() && pendingImage == null && pendingFile == null) return
@@ -1345,21 +1353,51 @@ class ChatFragment : Fragment() {
      * the queue) moves it into the current turn. Skip the second and the text
      * silently becomes the next turn instead.
      */
-    private fun steerDuringTurn() {
-        val id = sessionId ?: return
-        // No turn at all → this is an ordinary send.
-        if (!streaming && !serverRunning) { submit(); return }
+    /**
+     * Sending while a turn runs: two honest choices, asked once.
+     *
+     * The text can either go INTO the running turn (steer — the agent sees it between
+     * model calls) or wait behind it (queue — it becomes the next turn). «Сделай ещё
+     * вот это» belongs in the turn; «а после — вот это» belongs in the queue. Deciding
+     * for the user made one of the two impossible to reach.
+     */
+    private fun askSendMode() {
+        val text = input.text.toString().trim()
+        if (text.isEmpty()) return
         // A steer is text-only on the wire: `prompt.steer_queued` has no attachment
-        // field. Sending the text anyway silently dropped the staged file and left
-        // its chip hanging above the composer, so it looked like the file had been
-        // sent. Refuse and say why instead of losing it.
+        // field, and a queued submit would leave the file behind instead of sending it.
+        // Refuse and say why rather than losing the attachment silently.
         if (pendingFile != null || pendingImage != null) {
-            Diag.log("file", "steer отклонён: есть вложение")
+            Diag.log("file", "отправка отложена: есть вложение")
             Toast.makeText(context, R.string.steer_no_attachments, Toast.LENGTH_LONG).show()
             return
         }
-        val text = input.text.toString().trim()
-        if (text.isEmpty()) return
+        Sheet.show(
+            requireContext(),
+            title = "Куда отправить?",
+            subtitle = text.take(60),
+            items = listOf(
+                Sheet.Item("В текущий ход", "агент увидит сразу, между шагами") {
+                    steerDuringTurn(text)
+                },
+                Sheet.Item("В очередь", "уйдёт следующим ходом, после ответа") {
+                    queueDuringTurn(text)
+                }
+            )
+        )
+    }
+
+    /**
+     * Pours the text into the RUNNING turn.
+     *
+     * Two RPCs, in order and both required: `prompt.submit` while a turn is live
+     * answers `queued` with an `admission_id`, and only
+     * `prompt.steer_queued {admission_id}` (no text — the server takes it from the
+     * queue) moves it into the current turn.
+     */
+    private fun steerDuringTurn(text: String) {
+        val id = sessionId ?: return
+        if (!streaming && !serverRunning) { submit(); return }
         input.setText("")
         clearDraft()
         if (!steerHintShown) {
@@ -1382,6 +1420,33 @@ class ChatFragment : Fragment() {
             val state = if (steerResult?.optString("status") == "started") "started"
                 else if (steerResult?.optString("status") == "queued") "queued" else "failed"
             adapter.setSteerState(text, state)
+        }
+    }
+
+    /**
+     * Puts the text BEHIND the running turn.
+     *
+     * The same submit, without the steer that would pull it forward: the queue entry
+     * the gateway accepted becomes the next turn once the current one finishes. The
+     * row says «в очереди» so the user can see it has not been forgotten.
+     */
+    private fun queueDuringTurn(text: String) {
+        val id = sessionId ?: return
+        input.setText("")
+        clearDraft()
+        adapter.addSteer(text)
+        scrollToEnd()
+        Diag.log("turn", "текст в очередь, уйдёт следующим ходом")
+        scope.launch {
+            val receipt = withContext(Dispatchers.IO) { api.submitQueued(id, text) }
+            val admissionId = receipt?.optString("admission_id").orEmpty()
+            if (receipt == null || admissionId.isEmpty()) {
+                input.setText(text)
+                adapter.setSteerState(text, "not_sent")
+                return@launch
+            }
+            // Deliberately NOT steered — that is the whole difference.
+            adapter.setSteerState(text, "queued")
         }
     }
 
