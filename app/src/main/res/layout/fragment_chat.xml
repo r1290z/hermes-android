@@ -306,6 +306,20 @@
             android:textSize="15sp"
             android:autofillHints="" />
 
+        <!-- Stop while a turn runs. It used to be the send button turning into a
+             stop icon, which made "send" and "stop" the same target: a message typed
+             during a running turn stopped the turn instead of being sent. -->
+        <ImageButton
+            android:id="@+id/btnStop"
+            android:layout_width="40dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="2dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/stop"
+            android:src="@drawable/ic_stop"
+            android:tint="@color/error_text"
+            android:visibility="gone" />
+
         <ImageButton
             android:id="@+id/btnSend"
             android:layout_width="48dp"

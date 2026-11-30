@@ -72,6 +72,7 @@ class ChatFragment : Fragment() {
     private val slashRows = 6
     private lateinit var send: ImageButton
     private lateinit var steer: ImageButton
+    private lateinit var stop: ImageButton
     private lateinit var title: TextView
     private lateinit var status: TextView
     private lateinit var adapter: ChatAdapter
@@ -258,6 +259,7 @@ class ChatFragment : Fragment() {
         input = view.findViewById(R.id.input)
         send = view.findViewById(R.id.btnSend)
         steer = view.findViewById(R.id.btnSteer)
+        stop = view.findViewById(R.id.btnStop)
         attach = view.findViewById(R.id.btnAttach)
         mic = view.findViewById(R.id.btnMic)
         title = view.findViewById(R.id.title)
@@ -338,7 +340,11 @@ class ChatFragment : Fragment() {
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
         })
-        send.setOnClickListener { if (streaming || serverRunning) stopTurn() else submit() }
+        // Send always sends. While a turn runs the text is poured into it (steer);
+        // stopping is a separate button, because one target could not mean both —
+        // a message typed during a running turn stopped the turn instead of going out.
+        send.setOnClickListener { if (streaming || serverRunning) steerDuringTurn() else submit() }
+        stop.setOnClickListener { stopTurn() }
         steer.setOnClickListener { steerDuringTurn() }
         attach.setOnClickListener { showAttachMenu() }
         mic.setOnClickListener { startSpeech() }
@@ -1261,7 +1267,14 @@ class ChatFragment : Fragment() {
             runSlash(text)
             return
         }
-        if (streaming) return
+        // A turn is running: the text belongs to it. Silently returning (the old
+        // behaviour) left the message in the field with nothing on screen and no
+        // explanation, which read as "the app lost my message".
+        if (streaming || serverRunning) {
+            Diag.log("turn", "ход идёт — отправляю текст в него (steer)")
+            steerDuringTurn()
+            return
+        }
         if (text.isEmpty() && pendingImage == null && pendingFile == null) return
         input.setText("")
         clearDraft()
@@ -1312,7 +1325,8 @@ class ChatFragment : Fragment() {
      */
     private fun steerDuringTurn() {
         val id = sessionId ?: return
-        if (!streaming) { submit(); return }
+        // No turn at all → this is an ordinary send.
+        if (!streaming && !serverRunning) { submit(); return }
         // A steer is text-only on the wire: `prompt.steer_queued` has no attachment
         // field. Sending the text anyway silently dropped the staged file and left
         // its chip hanging above the composer, so it looked like the file had been
@@ -1887,14 +1901,18 @@ class ChatFragment : Fragment() {
     // ── Plumbing ─────────────────────────────────────────────────────────────
 
     private fun updateSendState() {
-        val canStop = streaming || serverRunning
-        send.setImageResource(if (canStop) R.drawable.ic_stop else R.drawable.ic_send)
-        send.contentDescription = getString(if (canStop) R.string.stop else R.string.send)
+        val turnActive = streaming || serverRunning
+        send.setImageResource(R.drawable.ic_send)
+        send.contentDescription = getString(if (turnActive) R.string.steer else R.string.send)
+        stop.visibility = if (turnActive) View.VISIBLE else View.GONE
         // While a turn runs, "stop" and "steer" are two separate side-by-side
         // actions — replacing one with the other (or hiding stop) loses one of
         // them, so both stay visible.
-        steer.visibility = if (streaming) View.VISIBLE else View.GONE
-        send.alpha = if (canStop || input.text.isNotBlank() || pendingImage != null || pendingFile != null) 1f else 0.4f
+        // The steer chip appears for a turn this screen is not streaming too: the turn
+        // may have been started on the computer, and text can be poured into it all
+        // the same.
+        steer.visibility = if (turnActive) View.VISIBLE else View.GONE
+        send.alpha = if (turnActive || input.text.isNotBlank() || pendingImage != null || pendingFile != null) 1f else 0.4f
     }
 
     private fun scrollToEnd(force: Boolean = true) {

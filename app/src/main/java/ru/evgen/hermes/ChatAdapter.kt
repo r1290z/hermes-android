@@ -178,9 +178,36 @@ class ChatAdapter(
         // card belongs to a request the new session knows nothing about.
         val pending = if (keepPending) Reload.keep(rows.filterIsInstance<Row.Question>())
         else emptyList()
+        // Rows the server has not caught up with yet: the bubble of a message just
+        // sent, and the steer lines poured into a running turn. Dropping them — what
+        // this did before — made a message typed during a turn disappear until the
+        // server stored it, so it looked like the app had swallowed it and only a
+        // manual refresh (which reads server rows) brought it back.
+        val unsent = if (keepPending) rows.filter {
+            it is Row.Steer || (it is Row.User && !it.key.startsWith("m"))
+        } else emptyList()
         rows.clear()
         seq = 0
         for (m in messages) rows += toRow(m)
+        // Once the server echoes the text as a user message, the local copy is a
+        // duplicate: keep one, not two. See [LocalRows] for why this is text-based.
+        val stored = rows.filterIsInstance<Row.User>().map { it.text }.toSet()
+        val localTexts = unsent.mapNotNull {
+            when (it) {
+                is Row.User -> it.text
+                is Row.Steer -> it.text
+                else -> null
+            }
+        }
+        val keep = LocalRows.survivors(localTexts, stored).toSet()
+        rows += unsent.filter { row ->
+            val text = when (row) {
+                is Row.User -> row.text
+                is Row.Steer -> row.text
+                else -> null
+            }
+            text == null || text in keep
+        }
         rows += pending
         notifyDataSetChanged()
     }
