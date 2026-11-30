@@ -21,6 +21,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import ru.evgen.hermes.Markdown
 import ru.evgen.hermes.R
+import ru.evgen.hermes.Theme
 
 /**
  * Task detail: full body rendered as markdown through the existing [Markdown]
@@ -44,6 +45,9 @@ class KanbanTaskActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Palette before any view: colours resolve at inflation, so a theme set
+        // afterwards changes nothing.
+        Theme.apply(this)
         api = KanbanApi(this)
         setContentView(R.layout.activity_kanban_task)
 
@@ -185,7 +189,7 @@ class KanbanTaskActivity : Activity() {
         if (list == null || list.length() == 0) {
             val empty = TextView(this).apply {
                 text = getString(R.string.kanban_no_comments)
-                setTextColor(getColor(R.color.text_secondary))
+                setTextColor(Theme.color(this@KanbanTaskActivity, R.attr.textSecondary))
                 textSize = 13f
                 setPadding(0, 4, 0, 4)
             }
@@ -227,8 +231,8 @@ class KanbanTaskActivity : Activity() {
                     val tv = newBlock(inflater)
                     tv.text = Markdown.inline(
                         part.text,
-                        codeBackground = getColor(R.color.tool_bg),
-                        linkColor = getColor(R.color.accent)
+                        codeBackground = Theme.color(this@KanbanTaskActivity, R.attr.toolBg),
+                        linkColor = Theme.color(this@KanbanTaskActivity, R.attr.accentColor)
                     )
                     tv.movementMethod = LinkMovementMethod.getInstance()
                     bodyBlocks.addView(tv)
@@ -253,7 +257,7 @@ class KanbanTaskActivity : Activity() {
                     tv.text = part.text
                     tv.setPadding(20, 4, 8, 4)
                     tv.setBackgroundResource(R.drawable.bg_quote)
-                    tv.setTextColor(getColor(R.color.text_secondary))
+                    tv.setTextColor(Theme.color(this@KanbanTaskActivity, R.attr.textSecondary))
                     bodyBlocks.addView(tv)
                 }
                 is Markdown.Block.Code -> {
@@ -263,7 +267,7 @@ class KanbanTaskActivity : Activity() {
                     tv.textSize = 12f
                     tv.setBackgroundResource(R.drawable.bg_code)
                     tv.setPadding(12, 8, 12, 8)
-                    tv.setTextColor(getColor(R.color.code_text))
+                    tv.setTextColor(Theme.color(this@KanbanTaskActivity, R.attr.codeText))
                     bodyBlocks.addView(tv)
                 }
                 is Markdown.Block.Table -> {
@@ -280,7 +284,7 @@ class KanbanTaskActivity : Activity() {
                 }
                 is Markdown.Block.Rule -> {
                     val divider = View(this)
-                    divider.setBackgroundColor(getColor(R.color.divider))
+                    divider.setBackgroundColor(Theme.color(this@KanbanTaskActivity, R.attr.dividerColor))
                     bodyBlocks.addView(divider, LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.MATCH_PARENT, 1
                     ).apply { topMargin = 12; bottomMargin = 12 })

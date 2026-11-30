@@ -45,6 +45,9 @@ class SearchActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Palette before any view: colours resolve at inflation, so a theme set
+        // afterwards changes nothing.
+        Theme.apply(this)
         api = ApiClient.get(this)
         setContentView(buildUi())
         val initial = intent.getStringExtra(EXTRA_QUERY).orEmpty()
@@ -61,7 +64,7 @@ class SearchActivity : Activity() {
     private fun buildUi(): View {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(getColor(R.color.app_bg))
+            setBackgroundColor(Theme.color(this@SearchActivity, R.attr.appBg))
         }
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -72,8 +75,8 @@ class SearchActivity : Activity() {
             hint = getString(R.string.search_history_hint)
             isSingleLine = true
             imeOptions = EditorInfo.IME_ACTION_SEARCH
-            setTextColor(getColor(R.color.text_primary))
-            setHintTextColor(getColor(R.color.text_secondary))
+            setTextColor(Theme.color(this@SearchActivity, R.attr.textPrimary))
+            setHintTextColor(Theme.color(this@SearchActivity, R.attr.textSecondary))
             setBackgroundResource(R.drawable.bg_search)
             setPadding(dp(14), dp(10), dp(14), dp(10))
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
@@ -89,7 +92,7 @@ class SearchActivity : Activity() {
         bar.addView(TextView(this).apply {
             text = getString(R.string.cancel)
             textSize = 14f
-            setTextColor(getColor(R.color.accent))
+            setTextColor(Theme.color(this@SearchActivity, R.attr.accentColor))
             setPadding(dp(14), dp(6), 0, dp(6))
             setOnClickListener { finish() }
         })
@@ -98,7 +101,7 @@ class SearchActivity : Activity() {
         empty = TextView(this).apply {
             text = getString(R.string.search_history_empty)
             textSize = 13f
-            setTextColor(getColor(R.color.text_secondary))
+            setTextColor(Theme.color(this@SearchActivity, R.attr.textSecondary))
             setPadding(dp(16), dp(16), dp(16), 0)
             visibility = View.GONE
         }
@@ -227,7 +230,7 @@ private class HitAdapter(
             box.addView(TextView(context).apply {
                 text = hit.title
                 textSize = 14f
-                setTextColor(context.getColor(R.color.text_primary))
+                setTextColor(Theme.color(context, R.attr.textPrimary))
                 setTypeface(typeface, android.graphics.Typeface.BOLD)
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
@@ -235,7 +238,7 @@ private class HitAdapter(
             box.addView(TextView(context).apply {
                 text = hit.snippet
                 textSize = 12f
-                setTextColor(context.getColor(R.color.text_secondary))
+                setTextColor(Theme.color(context, R.attr.textSecondary))
                 maxLines = 3
                 ellipsize = android.text.TextUtils.TruncateAt.END
                 setPadding(0, dp(3), 0, 0)
@@ -245,7 +248,7 @@ private class HitAdapter(
                 text = listOfNotNull(channel.takeIf { it.isNotEmpty() }, hit.role.takeIf { it.isNotEmpty() })
                     .joinToString(" · ")
                 textSize = 10f
-                setTextColor(context.getColor(R.color.accent))
+                setTextColor(Theme.color(context, R.attr.accentColor))
                 setPadding(0, dp(3), 0, 0)
                 visibility = if (text.isEmpty()) View.GONE else View.VISIBLE
             })

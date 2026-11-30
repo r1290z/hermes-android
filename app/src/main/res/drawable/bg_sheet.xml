@@ -3,7 +3,7 @@
      edge of the screen. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
-    <solid android:color="@color/card_bg" />
+    <solid android:color="?attr/cardBg" />
     <corners
         android:topLeftRadius="22dp"
         android:topRightRadius="22dp" />

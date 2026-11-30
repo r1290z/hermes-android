@@ -19,7 +19,7 @@
         android:paddingTop="6dp"
         android:paddingEnd="10dp"
         android:paddingBottom="6dp"
-        android:textColor="@color/text_secondary"
+        android:textColor="?attr/textSecondary"
         android:textSize="13sp"
         android:textIsSelectable="true" />
 
@@ -29,6 +29,6 @@
         android:layout_height="wrap_content"
         android:layout_gravity="end"
         android:paddingEnd="4dp"
-        android:textColor="@color/text_secondary"
+        android:textColor="?attr/textSecondary"
         android:textSize="10sp" />
 </LinearLayout>

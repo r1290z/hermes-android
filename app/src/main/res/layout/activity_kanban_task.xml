@@ -2,7 +2,7 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/app_bg"
+    android:background="?attr/appBg"
     android:orientation="vertical">
 
     <LinearLayout
@@ -30,7 +30,7 @@
             android:ellipsize="end"
             android:fontFamily="sans-serif-medium"
             android:maxLines="2"
-            android:textColor="@color/text_primary"
+            android:textColor="?attr/textPrimary"
             android:textSize="17sp" />
 
         <ImageButton
@@ -62,7 +62,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:fontFamily="monospace"
-                android:textColor="@color/text_secondary"
+                android:textColor="?attr/textSecondary"
                 android:textSize="11sp" />
 
             <LinearLayout
@@ -88,7 +88,7 @@
                 android:paddingTop="8dp"
                 android:paddingBottom="8dp"
                 android:text="@string/kanban_runs"
-                android:textColor="@color/accent"
+                android:textColor="?attr/accentColor"
                 android:textSize="14sp"
                 android:visibility="gone" />
 
@@ -99,7 +99,7 @@
                 android:background="@drawable/bg_code"
                 android:fontFamily="monospace"
                 android:padding="10dp"
-                android:textColor="@color/code_text"
+                android:textColor="?attr/codeText"
                 android:textSize="11sp"
                 android:visibility="gone" />
 
@@ -109,7 +109,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
                 android:text="@string/kanban_comments"
-                android:textColor="@color/text_primary"
+                android:textColor="?attr/textPrimary"
                 android:textSize="14sp"
                 android:textStyle="bold" />
 
@@ -125,7 +125,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:paddingTop="12dp"
-                android:textColor="@color/text_secondary"
+                android:textColor="?attr/textSecondary"
                 android:textSize="13sp" />
         </LinearLayout>
     </ScrollView>
@@ -153,8 +153,8 @@
             android:minHeight="44dp"
             android:paddingTop="12dp"
             android:paddingBottom="12dp"
-            android:textColor="@color/text_primary"
-            android:textColorHint="@color/text_secondary"
+            android:textColor="?attr/textPrimary"
+            android:textColorHint="?attr/textSecondary"
             android:textSize="15sp" />
 
         <ImageButton
@@ -164,7 +164,7 @@
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/send"
             android:src="@drawable/ic_send"
-            android:tint="@color/accent"
+            android:tint="?attr/accentColor"
             />
     </LinearLayout>
 </LinearLayout>

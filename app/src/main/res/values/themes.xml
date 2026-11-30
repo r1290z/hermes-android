@@ -1,40 +1,184 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- NoActionBar: the app draws its own title bar. windowBackground is the
-         theme colour so the first frame is not a white flash on a dark theme. -->
-    <style name="Theme.Hermes" parent="@android:style/Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">@color/splash_bg</item>
-        <item name="android:statusBarColor">@color/splash_bg</item>
-        <item name="android:navigationBarColor">@color/splash_bg</item>
-        <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowLightNavigationBar">true</item>
-        <!-- Every AlertDialog inherits this. Without it the dialogs were stock
-             platform Material: square corners, platform greys, a title that matched
-             neither the cards nor the text around it — the one place the app stopped
-             looking like itself. -->
-        <item name="android:alertDialogTheme">@style/Theme.Hermes.Dialog</item>
-        <item name="android:colorAccent">@color/accent</item>
+
+    <!-- ═══ Structure ═══════════════════════════════════════════════════════════
+         The base theme carries no colours of its own: it decides chrome (no action
+         bar, the app draws its own) and leaves every colour to a palette below.
+         That is what makes a palette swappable at runtime — see Theme.apply(). -->
+    <style name="Theme.Hermes" parent="Theme.Hermes.Palette.Ristretto" />
+
+    <style name="Theme.Hermes.Chrome" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">?attr/splashBg</item>
+        <item name="android:statusBarColor">?attr/splashBg</item>
+        <item name="android:navigationBarColor">?attr/splashBg</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:colorAccent">?attr/accentColor</item>
     </style>
 
-    <style name="Theme.Hermes.Dialog" parent="@android:style/Theme.Material.Light.Dialog.Alert">
+    <style name="Theme.Hermes.Chrome.Light" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">?attr/splashBg</item>
+        <item name="android:statusBarColor">?attr/splashBg</item>
+        <item name="android:navigationBarColor">?attr/splashBg</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:colorAccent">?attr/accentColor</item>
+    </style>
+
+    <!-- ═══ Palettes ════════════════════════════════════════════════════════════
+         Taken from Oma's own TOML themes (ristretto, tokyo-night,
+         catppuccin-latte) — the hex values are theirs, not invented. Only the
+         secondary text is lifted a step where the original was too dim on a phone
+         screen at arm's length. -->
+
+    <!-- 1. Ristretto — warm dark; the launcher's own default. -->
+    <style name="Theme.Hermes.Palette.Ristretto" parent="Theme.Hermes.Chrome">
+        <item name="splashBg">#211b1b</item>
+        <item name="iconBg">#211b1b</item>
+        <item name="appBg">#211b1b</item>
+        <item name="cardBg">#2c2525</item>
+        <item name="textPrimary">#e6d9db</item>
+        <item name="textSecondary">#a49696</item>
+        <item name="dividerColor">#3d2f2a</item>
+        <item name="accentColor">#f38d70</item>
+        <item name="pressedColor">#3d2f2a</item>
+        <item name="codeBg">#181414</item>
+        <item name="codeText">#e6d9db</item>
+        <item name="bubbleUserText">#211b1b</item>
+        <item name="toolBg">#3d2f2a</item>
+        <item name="toolText">#c3b7b8</item>
+        <item name="errorColor">#fd6883</item>
+    </style>
+
+    <!-- 2. Tokyo Night — cool dark, the most legible of the three. -->
+    <style name="Theme.Hermes.Palette.TokyoNight" parent="Theme.Hermes.Chrome">
+        <item name="splashBg">#16161e</item>
+        <item name="iconBg">#16161e</item>
+        <item name="appBg">#1a1b26</item>
+        <item name="cardBg">#1f2335</item>
+        <item name="textPrimary">#c0caf5</item>
+        <item name="textSecondary">#787c99</item>
+        <item name="dividerColor">#2a2f45</item>
+        <item name="accentColor">#7aa2f7</item>
+        <item name="pressedColor">#292e42</item>
+        <item name="codeBg">#13131a</item>
+        <item name="codeText">#c0caf5</item>
+        <item name="bubbleUserText">#16161e</item>
+        <item name="toolBg">#24283b</item>
+        <item name="toolText">#a9b1d6</item>
+        <item name="errorColor">#f7768e</item>
+    </style>
+
+    <!-- 3. Catppuccin Latte — light; keeps the app usable in daylight. -->
+    <style name="Theme.Hermes.Palette.Latte" parent="Theme.Hermes.Chrome.Light">
+        <item name="splashBg">#eff1f5</item>
+        <item name="iconBg">#eff1f5</item>
+        <item name="appBg">#e6e9ef</item>
+        <item name="cardBg">#ffffff</item>
+        <item name="textPrimary">#4c4f69</item>
+        <item name="textSecondary">#6c6f85</item>
+        <item name="dividerColor">#dce0e8</item>
+        <item name="accentColor">#1e66f5</item>
+        <item name="pressedColor">#e0e4f0</item>
+        <item name="codeBg">#eff1f5</item>
+        <item name="codeText">#4c4f69</item>
+        <item name="bubbleUserText">#ffffff</item>
+        <item name="toolBg">#e6e9ef</item>
+        <item name="toolText">#5c5f77</item>
+        <item name="errorColor">#d20f39</item>
+    </style>
+
+    <!-- ═══ Dialogs ═════════════════════════════════════════════════════════════
+         A dialog is its own window with its own theme, so `?attr/…` inside it
+         resolves against THIS theme, never the activity's. One variant per palette,
+         chosen by Theme.dialogRes — this is the second time the same bug is closed:
+         in the night configuration the dialog style was simply missing, so every
+         dialog fell back to platform Material. -->
+    <style name="Theme.Hermes.Dialog" parent="@android:style/Theme.Material.Dialog.Alert">
         <item name="android:windowBackground">@drawable/bg_dialog</item>
-        <item name="android:colorAccent">@color/accent</item>
-        <item name="android:textColorPrimary">@color/text_primary</item>
-        <item name="android:textColorSecondary">@color/text_secondary</item>
+        <item name="android:colorAccent">?attr/accentColor</item>
+        <item name="android:textColorPrimary">?attr/textPrimary</item>
+        <item name="android:textColorSecondary">?attr/textSecondary</item>
         <item name="android:windowTitleStyle">@style/Theme.Hermes.Dialog.Title</item>
         <item name="android:windowMinWidthMajor">78%</item>
         <item name="android:windowMinWidthMinor">88%</item>
     </style>
 
+    <style name="Theme.Hermes.Dialog.Ristretto" parent="Theme.Hermes.Dialog">
+        <item name="splashBg">#211b1b</item>
+        <item name="iconBg">#211b1b</item>
+        <item name="appBg">#211b1b</item>
+        <item name="cardBg">#2c2525</item>
+        <item name="textPrimary">#e6d9db</item>
+        <item name="textSecondary">#a49696</item>
+        <item name="dividerColor">#3d2f2a</item>
+        <item name="accentColor">#f38d70</item>
+        <item name="pressedColor">#3d2f2a</item>
+        <item name="codeBg">#181414</item>
+        <item name="codeText">#e6d9db</item>
+        <item name="bubbleUserText">#211b1b</item>
+        <item name="toolBg">#3d2f2a</item>
+        <item name="toolText">#c3b7b8</item>
+        <item name="errorColor">#fd6883</item>
+    </style>
+
+    <style name="Theme.Hermes.Dialog.TokyoNight" parent="Theme.Hermes.Dialog">
+        <item name="splashBg">#16161e</item>
+        <item name="iconBg">#16161e</item>
+        <item name="appBg">#1a1b26</item>
+        <item name="cardBg">#1f2335</item>
+        <item name="textPrimary">#c0caf5</item>
+        <item name="textSecondary">#787c99</item>
+        <item name="dividerColor">#2a2f45</item>
+        <item name="accentColor">#7aa2f7</item>
+        <item name="pressedColor">#292e42</item>
+        <item name="codeBg">#13131a</item>
+        <item name="codeText">#c0caf5</item>
+        <item name="bubbleUserText">#16161e</item>
+        <item name="toolBg">#24283b</item>
+        <item name="toolText">#a9b1d6</item>
+        <item name="errorColor">#f7768e</item>
+    </style>
+
+    <style name="Theme.Hermes.Dialog.Latte" parent="@android:style/Theme.Material.Light.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/bg_dialog</item>
+        <item name="android:colorAccent">?attr/accentColor</item>
+        <item name="android:textColorPrimary">?attr/textPrimary</item>
+        <item name="android:textColorSecondary">?attr/textSecondary</item>
+        <item name="android:windowTitleStyle">@style/Theme.Hermes.Dialog.Title</item>
+        <item name="android:windowMinWidthMajor">78%</item>
+        <item name="android:windowMinWidthMinor">88%</item>
+        <item name="splashBg">#eff1f5</item>
+        <item name="iconBg">#eff1f5</item>
+        <item name="appBg">#e6e9ef</item>
+        <item name="cardBg">#ffffff</item>
+        <item name="textPrimary">#4c4f69</item>
+        <item name="textSecondary">#6c6f85</item>
+        <item name="dividerColor">#dce0e8</item>
+        <item name="accentColor">#1e66f5</item>
+        <item name="pressedColor">#e0e4f0</item>
+        <item name="codeBg">#eff1f5</item>
+        <item name="codeText">#4c4f69</item>
+        <item name="bubbleUserText">#ffffff</item>
+        <item name="toolBg">#e6e9ef</item>
+        <item name="toolText">#5c5f77</item>
+        <item name="errorColor">#d20f39</item>
+    </style>
+
     <style name="Theme.Hermes.Dialog.Title" parent="@android:style/TextAppearance.Material.DialogWindowTitle">
-        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:textColor">?attr/textPrimary</item>
         <item name="android:textSize">18sp</item>
         <item name="android:fontFamily">sans-serif-medium</item>
     </style>
 
-    <!-- Bottom sheet: the long lists (the «…» menu, plugin actions) as a panel that
-         belongs to this app, instead of a near-full-screen platform dialog. -->
-    <style name="Theme.Hermes.Sheet" parent="@android:style/Theme.Material.Light.Dialog">
+    <!-- Bottom sheet: a panel that belongs to this app, not a platform window. One
+         variant per palette, each inheriting that palette's dialog theme so the
+         fifteen colours stay declared once. `?attr/…` in the sheet's layout then
+         resolves correctly — a sheet opened with a palette-less theme would draw
+         nothing but a transparent rectangle. -->
+    <style name="Theme.Hermes.Sheet" parent="Theme.Hermes.Dialog" />
+
+    <style name="Theme.Hermes.Sheet.Ristretto" parent="Theme.Hermes.Dialog.Ristretto">
         <item name="android:windowIsFloating">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:backgroundDimAmount">0.45</item>
@@ -42,7 +186,26 @@
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowMinWidthMajor">100%</item>
         <item name="android:windowMinWidthMinor">100%</item>
-        <item name="android:colorAccent">@color/accent</item>
+    </style>
+
+    <style name="Theme.Hermes.Sheet.TokyoNight" parent="Theme.Hermes.Dialog.TokyoNight">
+        <item name="android:windowIsFloating">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimAmount">0.45</item>
+        <item name="android:windowAnimationStyle">@style/Theme.Hermes.Sheet.Animation</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowMinWidthMajor">100%</item>
+        <item name="android:windowMinWidthMinor">100%</item>
+    </style>
+
+    <style name="Theme.Hermes.Sheet.Latte" parent="Theme.Hermes.Dialog.Latte">
+        <item name="android:windowIsFloating">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimAmount">0.45</item>
+        <item name="android:windowAnimationStyle">@style/Theme.Hermes.Sheet.Animation</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowMinWidthMajor">100%</item>
+        <item name="android:windowMinWidthMinor">100%</item>
     </style>
 
     <style name="Theme.Hermes.Sheet.Animation">

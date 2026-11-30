@@ -42,6 +42,9 @@ class AgentsActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Palette before any view: colours resolve at inflation, so a theme set
+        // afterwards changes nothing.
+        Theme.apply(this)
         sessionId = intent.getStringExtra(EXTRA_SESSION_ID).orEmpty()
         if (sessionId.isEmpty()) {
             finish()
@@ -61,7 +64,7 @@ class AgentsActivity : Activity() {
     private fun buildUi(): View {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(getColor(R.color.app_bg))
+            setBackgroundColor(Theme.color(this@AgentsActivity, R.attr.appBg))
         }
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -70,14 +73,14 @@ class AgentsActivity : Activity() {
         bar.addView(TextView(this).apply {
             text = getString(R.string.agents_title)
             textSize = 18f
-            setTextColor(getColor(R.color.text_primary))
+            setTextColor(Theme.color(this@AgentsActivity, R.attr.textPrimary))
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         })
         bar.addView(TextView(this).apply {
             text = getString(R.string.back)
             textSize = 14f
-            setTextColor(getColor(R.color.accent))
+            setTextColor(Theme.color(this@AgentsActivity, R.attr.accentColor))
             setPadding(dp(12), dp(4), 0, dp(4))
             setOnClickListener { finish() }
         })
@@ -85,7 +88,7 @@ class AgentsActivity : Activity() {
 
         status = TextView(this).apply {
             textSize = 12f
-            setTextColor(getColor(R.color.text_secondary))
+            setTextColor(Theme.color(this@AgentsActivity, R.attr.textSecondary))
             setPadding(dp(16), 0, dp(16), dp(8))
         }
         root.addView(status)
@@ -103,7 +106,7 @@ class AgentsActivity : Activity() {
         empty = TextView(this).apply {
             text = getString(R.string.agents_empty)
             textSize = 14f
-            setTextColor(getColor(R.color.text_secondary))
+            setTextColor(Theme.color(this@AgentsActivity, R.attr.textSecondary))
             setPadding(dp(16), dp(24), dp(16), 0)
         }
         root.addView(empty)
@@ -143,7 +146,7 @@ class AgentsActivity : Activity() {
         box.addView(TextView(this).apply {
             text = agent.goal.ifEmpty { agent.id.take(12) + "…" }
             textSize = 14f
-            setTextColor(getColor(R.color.text_primary))
+            setTextColor(Theme.color(this@AgentsActivity, R.attr.textPrimary))
             maxLines = 3
         })
         val facts = buildList {
@@ -156,7 +159,7 @@ class AgentsActivity : Activity() {
         box.addView(TextView(this).apply {
             text = facts
             textSize = 12f
-            setTextColor(getColor(if (agent.finished) R.color.text_secondary else R.color.accent))
+            setTextColor(Theme.color(this@AgentsActivity, if (agent.finished) R.attr.textSecondary else R.attr.accentColor))
             setPadding(0, dp(3), 0, dp(8))
         })
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -176,7 +179,7 @@ class AgentsActivity : Activity() {
     private fun action(label: String, onClick: () -> Unit): TextView = TextView(this).apply {
         text = label
         textSize = 13f
-        setTextColor(getColor(R.color.accent))
+        setTextColor(Theme.color(this@AgentsActivity, R.attr.accentColor))
         setPadding(0, dp(4), dp(18), dp(4))
         setOnClickListener { onClick() }
     }
@@ -186,7 +189,7 @@ class AgentsActivity : Activity() {
         scope.launch {
             val text = withContext(Dispatchers.IO) { api.subagentTail(sessionId, agent.id) }
             if (isFinishing) return@launch
-            AlertDialog.Builder(this@AgentsActivity, R.style.Theme_Hermes_Dialog)
+            AlertDialog.Builder(this@AgentsActivity, Theme.dialogRes(this@AgentsActivity))
                 .setTitle(agent.goal.ifEmpty { agent.id.take(16) })
                 .setMessage(text ?: getString(R.string.agents_no_output))
                 .setPositiveButton(android.R.string.ok, null)
@@ -199,7 +202,7 @@ class AgentsActivity : Activity() {
             hint = getString(R.string.agents_steer_hint)
             setPadding(dp(20), dp(12), dp(20), dp(4))
         }
-        AlertDialog.Builder(this, R.style.Theme_Hermes_Dialog)
+        AlertDialog.Builder(this, Theme.dialogRes(this@AgentsActivity))
             .setTitle(R.string.agents_steer)
             .setView(field)
             .setPositiveButton(android.R.string.ok) { _, _ ->
@@ -221,7 +224,7 @@ class AgentsActivity : Activity() {
     }
 
     private fun stop(agent: Subagent) {
-        AlertDialog.Builder(this, R.style.Theme_Hermes_Dialog)
+        AlertDialog.Builder(this, Theme.dialogRes(this@AgentsActivity))
             .setTitle(R.string.notif_stop)
             .setMessage(agent.goal.ifEmpty { agent.id.take(16) })
             .setPositiveButton(R.string.notif_stop) { _, _ ->

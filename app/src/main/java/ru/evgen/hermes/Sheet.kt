@@ -39,6 +39,8 @@ object Sheet {
         val subtitle: String = "",
         val danger: Boolean = false,
         val enabled: Boolean = true,
+        /** Four colours as a preview strip — how a theme row shows itself. */
+        val swatch: IntArray? = null,
         val onClick: (() -> Unit)? = null
     )
 
@@ -49,7 +51,7 @@ object Sheet {
         subtitle: String = "",
         note: String = ""
     ) {
-        val dialog = Dialog(context, R.style.Theme_Hermes_Sheet)
+        val dialog = Dialog(context, Theme.sheetRes(context))
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         val view = LayoutInflater.from(context).inflate(R.layout.dialog_sheet, null, false)
         dialog.setContentView(view)
@@ -97,15 +99,32 @@ object Sheet {
         val padH = dp(context, 14)
         row.setPadding(padH, dp(context, 13), padH, dp(context, 13))
 
+        // Swatch strip first, when the row represents a palette: a colour choice
+        // shown as a name alone is a guess.
+        item.swatch?.let { colours ->
+            val strip = LinearLayout(context)
+            strip.orientation = LinearLayout.HORIZONTAL
+            strip.setPadding(0, 0, 0, dp(context, 7))
+            for (colour in colours) {
+                val chip = View(context)
+                val lp = LinearLayout.LayoutParams(dp(context, 22), dp(context, 12))
+                lp.marginEnd = dp(context, 4)
+                chip.layoutParams = lp
+                chip.setBackgroundColor(colour)
+                strip.addView(chip)
+            }
+            row.addView(strip)
+        }
+
         val label = TextView(context)
         label.text = item.label
         label.textSize = 16f
         label.setTextColor(
-            context.getColor(
+            Theme.color(context, 
                 when {
-                    !item.enabled -> R.color.text_secondary
-                    item.danger -> R.color.error_text
-                    else -> R.color.text_primary
+                    !item.enabled -> R.attr.textSecondary
+                    item.danger -> R.attr.errorColor
+                    else -> R.attr.textPrimary
                 }
             )
         )
@@ -115,7 +134,7 @@ object Sheet {
             val sub = TextView(context)
             sub.text = item.subtitle
             sub.textSize = 12f
-            sub.setTextColor(context.getColor(R.color.text_secondary))
+            sub.setTextColor(Theme.color(context, R.attr.textSecondary))
             sub.setPadding(0, dp(context, 2), 0, 0)
             row.addView(sub)
         }

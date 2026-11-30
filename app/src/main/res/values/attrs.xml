@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Every colour the app draws, as a theme attribute.
+
+  Why attributes and not `@color/…`: a plain colour resource resolves once, so a
+  palette could only change with the system's light/dark switch — themes shipped in
+  the app could not exist at all. An attribute is resolved against the theme the
+  window was created with, so `setTheme(R.style.Theme_Hermes_TokyoNight)` before
+  `setContentView` repaints every screen without touching a single layout.
+-->
+<resources>
+    <attr name="splashBg" format="color" />
+    <attr name="iconBg" format="color" />
+    <attr name="appBg" format="color" />
+    <attr name="cardBg" format="color" />
+    <attr name="textPrimary" format="color" />
+    <attr name="textSecondary" format="color" />
+    <attr name="dividerColor" format="color" />
+    <attr name="accentColor" format="color" />
+    <attr name="pressedColor" format="color" />
+    <attr name="codeBg" format="color" />
+    <attr name="codeText" format="color" />
+    <attr name="bubbleUserText" format="color" />
+    <attr name="toolBg" format="color" />
+    <attr name="toolText" format="color" />
+    <attr name="errorColor" format="color" />
+</resources>

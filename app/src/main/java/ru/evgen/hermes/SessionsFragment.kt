@@ -367,7 +367,7 @@ class SessionsFragment : Fragment(R.layout.fragment_sessions) {
                 textSize = 13f
                 setPadding(36, 12, 36, 12)
                 setBackgroundResource(if (activeNow) R.drawable.bg_chip_active else R.drawable.bg_chip)
-                setTextColor(if (activeNow) android.graphics.Color.WHITE else requireContext().getColor(R.color.text_primary))
+                setTextColor(if (activeNow) android.graphics.Color.WHITE else Theme.color(requireContext(), R.attr.textPrimary))
                 setOnClickListener {
                     api.profile = tag
                     renderProfileChips()
@@ -490,7 +490,7 @@ class SessionsFragment : Fragment(R.layout.fragment_sessions) {
             setSingleLine(true)
             setPadding(48, 32, 48, 32)
         }
-        AlertDialog.Builder(requireContext(), R.style.Theme_Hermes_Dialog)
+        AlertDialog.Builder(requireContext(), Theme.dialogRes(requireContext()))
             .setTitle(R.string.rename)
             .setView(field)
             .setPositiveButton(android.R.string.ok) { _, _ ->

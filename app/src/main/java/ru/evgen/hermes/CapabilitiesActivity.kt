@@ -70,6 +70,9 @@ class CapabilitiesActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Palette before any view: colours resolve at inflation, so a theme set
+        // afterwards changes nothing.
+        Theme.apply(this)
         api = ApiClient.get(this)
         if (!api.isLoggedIn()) {
             startActivity(Intent(this, LoginActivity::class.java))
@@ -121,11 +124,11 @@ class CapabilitiesActivity : Activity() {
             chip.textSize = 14f
             chip.setPadding(dp(14), dp(8), dp(14), dp(8))
             val active = value == tab
-            chip.setTextColor(getColor(if (active) R.color.app_bg else R.color.text_primary))
+            chip.setTextColor(Theme.color(this@CapabilitiesActivity, if (active) R.attr.appBg else R.attr.textPrimary))
             chip.background = if (active) {
-                resources.getDrawable(R.color.accent, theme)
+                Theme.drawable(this, R.attr.accentColor)
             } else {
-                resources.getDrawable(R.color.card_bg, theme)
+                Theme.drawable(this, R.attr.cardBg)
             }
             val params = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
@@ -256,7 +259,7 @@ class CapabilitiesActivity : Activity() {
         if (off.isNotEmpty()) {
             val header = TextView(this)
             header.text = "В хабе"
-            header.setTextColor(getColor(R.color.text_secondary))
+            header.setTextColor(Theme.color(this@CapabilitiesActivity, R.attr.textSecondary))
             header.textSize = 13f
             header.setPadding(0, dp(12), 0, dp(6))
             list.addView(header)
@@ -291,7 +294,7 @@ class CapabilitiesActivity : Activity() {
         if (rows.size > 80) {
             val more = TextView(this)
             more.text = "Показаны первые 80 из ${rows.size} — уточните запрос"
-            more.setTextColor(getColor(R.color.text_secondary))
+            more.setTextColor(Theme.color(this@CapabilitiesActivity, R.attr.textSecondary))
             more.textSize = 12f
             more.setPadding(0, dp(8), 0, dp(8))
             list.addView(more)
@@ -459,7 +462,7 @@ class CapabilitiesActivity : Activity() {
     }
 
     private fun askDownload() {
-        AlertDialog.Builder(this, R.style.Theme_Hermes_Dialog)
+        AlertDialog.Builder(this, Theme.dialogRes(this@CapabilitiesActivity))
             .setTitle("Каталог плагинов")
             .setMessage(
                 "Сервер отдаёт каталог одним файлом на 9,5 МБ: поиска на стороне сервера нет, " +
@@ -553,7 +556,7 @@ class CapabilitiesActivity : Activity() {
             Toast.makeText(this, "Уже установлен", Toast.LENGTH_SHORT).show()
             return
         }
-        AlertDialog.Builder(this, R.style.Theme_Hermes_Dialog)
+        AlertDialog.Builder(this, Theme.dialogRes(this@CapabilitiesActivity))
             .setTitle(c.title)
             .setMessage(c.description.ifBlank { "Без описания" } + "\n\nУстановить этот плагин на сервер?")
             .setPositiveButton("Установить") { _, _ ->

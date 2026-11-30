@@ -24,7 +24,7 @@ class PulseDot @JvmOverloads constructor(
 ) : View(context, attrs) {
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.accent)
+        color = Theme.color(context, R.attr.accentColor)
     }
 
     private val core = 3.5f * resources.displayMetrics.density

@@ -328,7 +328,7 @@ class ChatAdapter(
 
     private fun flash(view: View) {
         val prev = view.background
-        view.setBackgroundColor(context.getColor(R.color.search_highlight))
+        view.setBackgroundColor(Theme.color(context, R.color.search_highlight))
         Handler(Looper.getMainLooper()).postDelayed({
             view.background = prev
         }, 1500)
@@ -537,7 +537,7 @@ class ChatAdapter(
         fun bind(row: Row.Older) {
             label.text = if (row.loading) "Загружаю…" else "Показать более ранние"
             label.textSize = 13f
-            label.setTextColor(context.getColor(R.color.accent))
+            label.setTextColor(Theme.color(context, R.attr.accentColor))
             label.setOnClickListener {
                 if (row.loading) return@setOnClickListener
                 row.loading = true
@@ -553,7 +553,7 @@ class ChatAdapter(
             text.text = if (row.expanded) row.text
             else context.getString(R.string.compacted_summary)
             text.textSize = 12f
-            text.setTextColor(context.getColor(R.color.text_secondary))
+            text.setTextColor(Theme.color(context, R.attr.textSecondary))
             text.setOnClickListener {
                 row.expanded = !row.expanded
                 notifyItemChanged(bindingAdapterPosition)
@@ -582,8 +582,8 @@ class ChatAdapter(
                 row.body
             }
             dot.setTextColor(
-                if (row.failed) context.getColor(R.color.error_text)
-                else context.getColor(R.color.accent)
+                if (row.failed) Theme.color(context, R.attr.errorColor)
+                else Theme.color(context, R.attr.accentColor)
             )
             body.visibility = View.GONE
             head.setOnClickListener {
@@ -654,8 +654,8 @@ class ChatAdapter(
                         val tv = inflater.inflate(R.layout.block_text, blocks, false) as TextView
                         tv.text = Markdown.inline(
                             part.text,
-                            codeBackground = context.getColor(R.color.tool_bg),
-                            linkColor = context.getColor(R.color.accent),
+                            codeBackground = Theme.color(context, R.attr.toolBg),
+                            linkColor = Theme.color(context, R.attr.accentColor),
                             onLink = onLink
                         )
                         tv.movementMethod = android.text.method.LinkMovementMethod.getInstance()
@@ -663,7 +663,7 @@ class ChatAdapter(
                     }
                     is Markdown.Block.Heading -> {
                         val tv = inflater.inflate(R.layout.block_text, blocks, false) as TextView
-                        tv.text = Markdown.inline(part.text, linkColor = context.getColor(R.color.accent), onLink = onLink)
+                        tv.text = Markdown.inline(part.text, linkColor = Theme.color(context, R.attr.accentColor), onLink = onLink)
                         tv.textSize = when (part.level) {
                             1 -> 20f
                             2 -> 18f
@@ -680,17 +680,17 @@ class ChatAdapter(
                     }
                     is Markdown.Block.Quote -> {
                         val tv = inflater.inflate(R.layout.block_text, blocks, false) as TextView
-                        tv.text = Markdown.inline(part.text, linkColor = context.getColor(R.color.accent), onLink = onLink)
+                        tv.text = Markdown.inline(part.text, linkColor = Theme.color(context, R.attr.accentColor), onLink = onLink)
                         tv.setPadding(20, 4, 8, 4)
                         tv.setBackgroundResource(R.drawable.bg_quote)
-                        tv.setTextColor(context.getColor(R.color.text_secondary))
+                        tv.setTextColor(Theme.color(context, R.attr.textSecondary))
                         blocks.addView(tv)
                     }
                     is Markdown.Block.Table -> blocks.addView(tableView(inflater, part))
                     is Markdown.Block.Code -> blocks.addView(codeCard(inflater, part))
                     is Markdown.Block.Rule -> {
                         val divider = View(context)
-                        divider.setBackgroundColor(context.getColor(R.color.divider))
+                        divider.setBackgroundColor(Theme.color(context, R.attr.dividerColor))
                         blocks.addView(divider, LinearLayout.LayoutParams(
                             LinearLayout.LayoutParams.MATCH_PARENT, 1
                         ).apply { topMargin = 12; bottomMargin = 12 })
@@ -763,7 +763,7 @@ class ChatAdapter(
                     text = Markdown.inline(content)
                     textSize = if (header) 13f else 14f
                     setTypeface(null, if (header) Typeface.BOLD else Typeface.NORMAL)
-                    setTextColor(context.getColor(if (header) R.color.text_primary else R.color.text_secondary))
+                    setTextColor(Theme.color(context, if (header) R.attr.textPrimary else R.attr.textSecondary))
                     setPadding(10, 6, 10, 6)
                     // A monster cell (a stack trace pasted into a table) must not
                     // blow up the row: cap it and ellipsize.
@@ -866,10 +866,10 @@ class ChatAdapter(
                                     val on = b.tag == true
                                     b.tag = !on
                                     b.setBackgroundColor(
-                                        context.getColor(if (!on) R.color.accent else R.color.code_bg)
+                                        Theme.color(context, if (!on) R.attr.accentColor else R.attr.codeBg)
                                     )
                                     b.setTextColor(
-                                        context.getColor(if (!on) R.color.bubble_user_text else R.color.text_primary)
+                                        Theme.color(context, if (!on) R.attr.bubbleUserText else R.attr.textPrimary)
                                     )
                                     val next = MultiSelect.toggle(picked.toSet(), b.text.toString(), !on)
                                     picked.clear()
@@ -905,9 +905,9 @@ class ChatAdapter(
             button(label) {}.apply {
                 tag = on
                 isAllCaps = false
-                setBackgroundColor(context.getColor(if (on) R.color.accent else R.color.code_bg))
+                setBackgroundColor(Theme.color(context, if (on) R.attr.accentColor else R.attr.codeBg))
                 setTextColor(
-                    context.getColor(if (on) R.color.bubble_user_text else R.color.text_primary)
+                    Theme.color(context, if (on) R.attr.bubbleUserText else R.attr.textPrimary)
                 )
             }
 
@@ -915,14 +915,14 @@ class ChatAdapter(
         private fun label(text: String): View = TextView(context).apply {
             this.text = text
             textSize = 13f
-            setTextColor(context.getColor(R.color.text_primary))
+            setTextColor(Theme.color(context, R.attr.textPrimary))
             setPadding(0, dp(6), 0, dp(2))
         }
 
         private fun muted(text: String): View = TextView(context).apply {
             this.text = text
             textSize = 13f
-            setTextColor(context.getColor(R.color.text_secondary))
+            setTextColor(Theme.color(context, R.attr.textSecondary))
             setPadding(0, dp(2), 0, dp(6))
         }
 

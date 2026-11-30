@@ -14,7 +14,7 @@
         android:paddingTop="6dp"
         android:paddingBottom="6dp"
         android:text="@string/thinking"
-        android:textColor="@color/text_secondary"
+        android:textColor="?attr/textSecondary"
         android:textSize="12sp" />
 
     <TextView
@@ -24,7 +24,7 @@
         android:background="@drawable/bg_code"
         android:lineSpacingExtra="2dp"
         android:padding="12dp"
-        android:textColor="@color/tool_text"
+        android:textColor="?attr/toolText"
         android:textIsSelectable="true"
         android:textSize="12sp"
         android:visibility="gone" />

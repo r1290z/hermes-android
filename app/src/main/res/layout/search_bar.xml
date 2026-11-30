@@ -24,8 +24,8 @@
         android:maxLines="1"
         android:paddingStart="12dp"
         android:paddingEnd="8dp"
-        android:textColor="@color/text_primary"
-        android:textColorHint="@color/text_secondary"
+        android:textColor="?attr/textPrimary"
+        android:textColorHint="?attr/textSecondary"
         android:textSize="14sp"
         android:autofillHints="" />
 
@@ -35,7 +35,7 @@
         android:layout_height="wrap_content"
         android:paddingStart="4dp"
         android:paddingEnd="4dp"
-        android:textColor="@color/text_secondary"
+        android:textColor="?attr/textSecondary"
         android:textSize="12sp"
         android:visibility="gone" />
 
@@ -46,7 +46,7 @@
         android:background="?android:attr/selectableItemBackgroundBorderless"
         android:contentDescription="@string/search_prev"
         android:src="@drawable/ic_up"
-        android:tint="@color/text_secondary" />
+        android:tint="?attr/textSecondary" />
 
     <ImageButton
         android:id="@+id/btnNextMatch"
@@ -55,7 +55,7 @@
         android:background="?android:attr/selectableItemBackgroundBorderless"
         android:contentDescription="@string/search_next"
         android:src="@drawable/ic_down"
-        android:tint="@color/text_secondary" />
+        android:tint="?attr/textSecondary" />
 
     <ImageButton
         android:id="@+id/btnCloseSearch"
@@ -64,5 +64,5 @@
         android:background="?android:attr/selectableItemBackgroundBorderless"
         android:contentDescription="@string/close_search"
         android:src="@drawable/ic_close"
-        android:tint="@color/text_secondary" />
+        android:tint="?attr/textSecondary" />
 </LinearLayout>

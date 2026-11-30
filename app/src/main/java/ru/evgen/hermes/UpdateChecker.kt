@@ -73,7 +73,7 @@ object UpdateChecker {
         val shizukuState = ShizukuInstall.describe(activity)
         val viaShizuku = ShizukuInstall.isReady()
         activity.runOnUiThread {
-            android.app.AlertDialog.Builder(activity, R.style.Theme_Hermes_Dialog)
+            android.app.AlertDialog.Builder(activity, Theme.dialogRes(activity))
                 .setTitle("Обновление ${info.versionName}")
                 .setMessage(
                     "Установлено: $currentVersionCode, доступно: ${info.versionCode}$notes" +
@@ -197,7 +197,7 @@ object UpdateChecker {
                     // code. Offering a restart is the difference between "updated"
                     // and "updated and actually running the new build".
                     Diag.log("update", "установлено: ${detail.replace("\n", " | ").take(160)}")
-                    android.app.AlertDialog.Builder(activity, R.style.Theme_Hermes_Dialog)
+                    android.app.AlertDialog.Builder(activity, Theme.dialogRes(activity))
                         .setTitle("Обновление установлено")
                         .setMessage(detail.ifBlank { "pm: Success" } + "\n\nПерезапустить приложение, " +
                             "чтобы заработала новая версия?")
@@ -208,7 +208,7 @@ object UpdateChecker {
                     Diag.log("update", "Shizuku не смог: ${detail.take(120)}")
                     // Say WHY, not just "не смог": pm's own words are the only
                     // way to tell a missing grant from a refused APK.
-                    android.app.AlertDialog.Builder(activity, R.style.Theme_Hermes_Dialog)
+                    android.app.AlertDialog.Builder(activity, Theme.dialogRes(activity))
                         .setTitle("Shizuku не установил")
                         .setMessage(
                             "pm ответил:\n\n" + detail.take(600) +

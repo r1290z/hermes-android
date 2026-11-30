@@ -32,7 +32,7 @@ class ModelPickerDialog(
     providers: List<ApiClient.ModelProvider>,
     private val current: String?,
     private val onPick: (String) -> Unit
-) : AlertDialog.Builder(activity, R.style.Theme_Hermes_Dialog) {
+) : AlertDialog.Builder(activity, Theme.dialogRes(activity)) {
 
     private class Row(val isHeader: Boolean, val text: String, val slug: String, val provider: String)
 
@@ -128,7 +128,7 @@ class ModesDialog(
     private val api: ApiClient,
     private val sessionId: String,
     private val onSet: (key: String, value: String) -> Unit
-) : AlertDialog.Builder(activity, R.style.Theme_Hermes_Dialog) {
+) : AlertDialog.Builder(activity, Theme.dialogRes(activity)) {
 
     private val box = LinearLayout(activity).apply {
         orientation = LinearLayout.VERTICAL
@@ -207,13 +207,13 @@ class ModesDialog(
         }
         val current = TextView(activity).apply {
             textSize = 12f
-            setTextColor(activity.getColor(R.color.text_secondary))
+            setTextColor(Theme.color(activity, R.attr.textSecondary))
         }
         val row = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setOnClickListener {
                 val options = arrayOf("off", "low", "medium", "high")
-                AlertDialog.Builder(activity, R.style.Theme_Hermes_Dialog)
+                AlertDialog.Builder(activity, Theme.dialogRes(activity))
                     .setSingleChoiceItems(options, options.indexOf(current.tag)) { d, which ->
                         onSet("reasoning", options[which])
                         current.text = labelOf("reasoning", options[which])
@@ -247,7 +247,7 @@ class ModesDialog(
         val warn = TextView(activity).apply {
             text = "Внимание: пишется в config.yaml профиля и действует на ВСЕ сеансы профиля."
             textSize = 12f
-            setTextColor(activity.getColor(R.color.error_text))
+            setTextColor(Theme.color(activity, R.attr.errorColor))
             setPadding(0, 4, 0, 0)
         }
         val row = LinearLayout(activity).apply {
@@ -256,7 +256,7 @@ class ModesDialog(
             addView(warn)
             setOnClickListener {
                 val options = arrayOf("manual", "smart", "off")
-                AlertDialog.Builder(activity, R.style.Theme_Hermes_Dialog)
+                AlertDialog.Builder(activity, Theme.dialogRes(activity))
                     .setSingleChoiceItems(options.map { labelOf("approvals", it) }.toTypedArray(),
                         options.indexOf(label.tag)) { d, which ->
                         onSet("approvals.mode", options[which])

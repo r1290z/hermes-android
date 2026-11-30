@@ -23,7 +23,7 @@
             android:layout_weight="1"
             android:ellipsize="middle"
             android:maxLines="1"
-            android:textColor="@color/text_primary"
+            android:textColor="?attr/textPrimary"
             android:textSize="14sp" />
 
         <TextView
@@ -31,7 +31,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="10dp"
-            android:textColor="@color/text_primary"
+            android:textColor="?attr/textPrimary"
             android:textSize="14sp"
             android:textStyle="bold" />
     </LinearLayout>
@@ -40,7 +40,7 @@
         android:layout_width="match_parent"
         android:layout_height="3dp"
         android:layout_marginTop="6dp"
-        android:background="@color/divider"
+        android:background="?attr/dividerColor"
         android:orientation="horizontal">
 
         <View
@@ -48,7 +48,7 @@
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="0"
-            android:background="@color/accent" />
+            android:background="?attr/accentColor" />
 
         <View
             android:id="@+id/barRest"
@@ -62,6 +62,6 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
-        android:textColor="@color/text_secondary"
+        android:textColor="?attr/textSecondary"
         android:textSize="12sp" />
 </LinearLayout>

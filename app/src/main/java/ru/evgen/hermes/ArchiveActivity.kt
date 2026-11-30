@@ -36,6 +36,9 @@ class ArchiveActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Palette before any view: colours resolve at inflation, so a theme set
+        // afterwards changes nothing.
+        Theme.apply(this)
         api = ApiClient.get(this)
         if (!api.isLoggedIn()) {
             startActivity(Intent(this, LoginActivity::class.java))

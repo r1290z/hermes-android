@@ -38,6 +38,9 @@ class MainActivity : FragmentActivity(), SessionsFragment.Host, ChatFragment.Hos
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Palette before any view: colours resolve at inflation, so a theme set
+        // afterwards changes nothing.
+        Theme.apply(this)
         // First, before any of our code can throw: a crash with no trace is a crash
         // that costs a version to diagnose (and three were spent that way).
         CrashLog.install(this)
@@ -259,7 +262,7 @@ class MainActivity : FragmentActivity(), SessionsFragment.Host, ChatFragment.Hos
     private fun renderDots(position: Int) {
         for (i in dots.indices) {
             dots[i].background?.setTint(
-                getColor(if (i == position) R.color.accent else R.color.text_secondary)
+                Theme.color(this@MainActivity, if (i == position) R.attr.accentColor else R.attr.textSecondary)
             )
         }
     }
@@ -300,6 +303,9 @@ class MainActivity : FragmentActivity(), SessionsFragment.Host, ChatFragment.Hos
                 Sheet.Item(getString(R.string.capabilities), "плагины и скиллы на сервере") {
                     startActivity(Intent(this, CapabilitiesActivity::class.java))
                 },
+                Sheet.Item("Оформление", "тема: " + Theme.current(this).label) {
+                    showThemePicker()
+                },
                 Sheet.Item(getString(R.string.expenses)) {
                     startActivity(Intent(this, ExpensesActivity::class.java))
                 },
@@ -323,6 +329,46 @@ class MainActivity : FragmentActivity(), SessionsFragment.Host, ChatFragment.Hos
         )
     }
 
+    /**
+     * The palette picker.
+     *
+     * Three themes, from Oma Launcher's own TOML palettes. Each row carries a colour
+     * strip instead of a sentence: choosing a theme is a visual decision, and a name
+     * like «Catppuccin Latte» tells nobody whether they want it.
+     *
+     * Applying one recreates the Activity — that is the only way to repaint views
+     * already inflated — and the choice survives restarts until «как в системе» is
+     * picked again.
+     */
+    private fun showThemePicker() {
+        val current = Theme.current(this)
+        val items = ArrayList<Sheet.Item>()
+        for (palette in Theme.Palette.values()) {
+            val tick = if (palette == current) "  ✓" else ""
+            items.add(
+                Sheet.Item(palette.label + tick, swatch = palette.swatch) {
+                    if (palette == current && Theme.isChosen(this)) return@Item
+                    Theme.choose(this, palette)
+                    Diag.log("theme", "выбрана палитра " + palette.id)
+                    recreate()
+                }
+            )
+        }
+        if (Theme.isChosen(this)) {
+            items.add(Sheet.Item("Как в системе", "светлая днём, тёмная ночью") {
+                Theme.clear(this)
+                Diag.log("theme", "палитра по системе")
+                recreate()
+            })
+        }
+        Sheet.show(
+            this,
+            title = "Оформление",
+            subtitle = if (Theme.isChosen(this)) "выбрана вручную" else "по системе",
+            items = items
+        )
+    }
+
     /** What Shizuku is for and what to do when it is not ready — the status line
      *  alone says nothing to someone who has not set it up. */
     private fun explainShizuku() {
@@ -343,7 +389,7 @@ class MainActivity : FragmentActivity(), SessionsFragment.Host, ChatFragment.Hos
                     "с запросом разрешения. Если хочешь обновляться в одно нажатие, " +
                     "поставь Shizuku."
         }
-        val builder = AlertDialog.Builder(this, R.style.Theme_Hermes_Dialog)
+        val builder = AlertDialog.Builder(this, Theme.dialogRes(this@MainActivity))
             .setTitle("Shizuku")
             .setMessage(text)
             .setNegativeButton("Закрыть", null)
@@ -368,7 +414,7 @@ class MainActivity : FragmentActivity(), SessionsFragment.Host, ChatFragment.Hos
         }
         Toast.makeText(this, "Проверяю…", Toast.LENGTH_SHORT).show()
         ShizukuInstall.selfTest(this) { out ->
-            AlertDialog.Builder(this, R.style.Theme_Hermes_Dialog)
+            AlertDialog.Builder(this, Theme.dialogRes(this@MainActivity))
                 .setTitle("Shizuku: проверка")
                 .setMessage(out.ifBlank { "пустой ответ" })
                 .setPositiveButton("Копировать") { _, _ -> copyToClipboard(out) }
@@ -389,7 +435,7 @@ class MainActivity : FragmentActivity(), SessionsFragment.Host, ChatFragment.Hos
      */
     private fun checkBackgroundWork() {
         if (ShizukuInstall.state(this) != ShizukuInstall.State.READY) {
-            AlertDialog.Builder(this, R.style.Theme_Hermes_Dialog)
+            AlertDialog.Builder(this, Theme.dialogRes(this@MainActivity))
                 .setTitle("Фоновая работа")
                 .setMessage(
                     "Чтобы вывести приложение из режима энергосбережения (Doze), нужен Shizuku " +
@@ -405,7 +451,7 @@ class MainActivity : FragmentActivity(), SessionsFragment.Host, ChatFragment.Hos
             // `+pkg` present means allowed; `-pkg` means explicitly removed.
             val allowed = out.contains("+" + packageName) || out.contains("user," + packageName) ||
                 out.contains("system," + packageName) || out.contains("=true")
-            val builder = AlertDialog.Builder(this, R.style.Theme_Hermes_Dialog)
+            val builder = AlertDialog.Builder(this, Theme.dialogRes(this@MainActivity))
                 .setTitle("Фоновая работа")
                 .setMessage(
                     (if (allowed) "Приложение уже вне Doze: система не будет его усыплять.\n\n"
@@ -426,7 +472,7 @@ class MainActivity : FragmentActivity(), SessionsFragment.Host, ChatFragment.Hos
             "; dumpsys deviceidle iswhitelisted " + packageName
         Toast.makeText(this, "Разрешаю…", Toast.LENGTH_SHORT).show()
         ShizukuInstall.runCommand(this, cmd) { out ->
-            AlertDialog.Builder(this, R.style.Theme_Hermes_Dialog)
+            AlertDialog.Builder(this, Theme.dialogRes(this@MainActivity))
                 .setTitle("Фоновая работа")
                 .setMessage("Ответ системы:\n" + out.ifBlank { "(пусто)" })
                 .setPositiveButton("Копировать") { _, _ -> copyToClipboard(out) }
@@ -446,7 +492,7 @@ class MainActivity : FragmentActivity(), SessionsFragment.Host, ChatFragment.Hos
      */
     private fun checkInstallVerification() {
         if (ShizukuInstall.state(this) != ShizukuInstall.State.READY) {
-            AlertDialog.Builder(this, R.style.Theme_Hermes_Dialog)
+            AlertDialog.Builder(this, Theme.dialogRes(this@MainActivity))
                 .setTitle("Проверка установки")
                 .setMessage(
                     "Нужен Shizuku с выданным доступом — только у него есть право менять эти " +
@@ -457,7 +503,7 @@ class MainActivity : FragmentActivity(), SessionsFragment.Host, ChatFragment.Hos
             return
         }
         ShizukuInstall.verifierState(this) { state ->
-            AlertDialog.Builder(this, R.style.Theme_Hermes_Dialog)
+            AlertDialog.Builder(this, Theme.dialogRes(this@MainActivity))
                 .setTitle("Проверка установки")
                 .setMessage(
                     "Система отвечает:\n$state\n\n" +
@@ -544,7 +590,7 @@ class MainActivity : FragmentActivity(), SessionsFragment.Host, ChatFragment.Hos
     }
 
     private fun logDialog(text: String) {
-        AlertDialog.Builder(this, R.style.Theme_Hermes_Dialog)
+        AlertDialog.Builder(this, Theme.dialogRes(this@MainActivity))
             .setTitle("Лог")
             .setMessage(text)
             .setPositiveButton("Копировать") { _, _ -> copyToClipboard(text) }
@@ -622,7 +668,7 @@ class MainActivity : FragmentActivity(), SessionsFragment.Host, ChatFragment.Hos
                 !manual -> Unit
                 // Say which failure it was. "Не удалось проверить" covered an
                 // expired session, a 302 to /login and a dead network alike.
-                code == 302 || code == 401 || code == 403 -> AlertDialog.Builder(this@MainActivity, R.style.Theme_Hermes_Dialog)
+                code == 302 || code == 401 || code == 403 -> AlertDialog.Builder(this@MainActivity, Theme.dialogRes(this@MainActivity))
                     .setTitle("Проверка обновлений")
                     .setMessage("Сервер не пустил: код $code, сеанс истёк.\n\nВыйди и войди заново — тогда проверка заработает.")
                     .setPositiveButton("Выйти") { _, _ -> askLogout() }
@@ -631,7 +677,7 @@ class MainActivity : FragmentActivity(), SessionsFragment.Host, ChatFragment.Hos
                 code <= 0 -> Toast.makeText(
                     this@MainActivity, "Нет связи с сервером (${api.base})", Toast.LENGTH_LONG
                 ).show()
-                else -> AlertDialog.Builder(this@MainActivity, R.style.Theme_Hermes_Dialog)
+                else -> AlertDialog.Builder(this@MainActivity, Theme.dialogRes(this@MainActivity))
                     .setTitle("Проверка обновлений")
                     .setMessage("Сервер ответил кодом $code, разобрать version.json не удалось.")
                     .setNegativeButton("Закрыть", null)

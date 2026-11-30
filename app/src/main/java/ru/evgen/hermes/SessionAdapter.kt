@@ -135,14 +135,13 @@ class SessionAdapter(
             if (label.isEmpty()) return
             channel.text = label
             channel.setTextColor(
-                androidx.core.content.ContextCompat.getColor(
-                    itemView.context,
+                Theme.color(itemView.context,
                     when (Channel.kind(session.source)) {
                         Channel.Kind.TELEGRAM -> R.color.channel_telegram
                         Channel.Kind.DESKTOP -> R.color.channel_desktop
                         Channel.Kind.CLI -> R.color.channel_cli
                         Channel.Kind.BACKGROUND -> R.color.channel_background
-                        else -> R.color.text_secondary
+                        else -> R.attr.textSecondary
                     }
                 )
             )

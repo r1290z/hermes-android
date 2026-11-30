@@ -9,5 +9,5 @@
     android:paddingBottom="6dp"
     android:textAllCaps="true"
     android:letterSpacing="0.06"
-    android:textColor="@color/text_secondary"
+    android:textColor="?attr/textSecondary"
     android:textSize="11sp" />

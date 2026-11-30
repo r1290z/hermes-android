@@ -50,6 +50,9 @@ class ExpensesActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Palette before any view: colours resolve at inflation, so a theme set
+        // afterwards changes nothing.
+        Theme.apply(this)
         api = ApiClient.get(this)
         if (!api.isLoggedIn()) {
             startActivity(Intent(this, LoginActivity::class.java))
@@ -83,7 +86,7 @@ class ExpensesActivity : Activity() {
             chip.setPadding(dp(14), dp(7), dp(14), dp(7))
             chip.background = getDrawable(if (value == days) R.drawable.bg_chip_active else R.drawable.bg_chip)
             chip.setTextColor(
-                getColor(if (value == days) R.color.accent else R.color.text_secondary)
+                Theme.color(this@ExpensesActivity, if (value == days) R.attr.accentColor else R.attr.textSecondary)
             )
             val lp = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -251,7 +254,7 @@ class ExpensesActivity : Activity() {
                 return@launch
             }
             val names = byModel.map { it.model }
-            AlertDialog.Builder(this@ExpensesActivity, R.style.Theme_Hermes_Dialog)
+            AlertDialog.Builder(this@ExpensesActivity, Theme.dialogRes(this@ExpensesActivity))
                 .setTitle(R.string.expenses_prices)
                 .setItems(names.toTypedArray()) { _, which -> editRate(names[which]) }
                 .setNeutralButton("Сбросить все", { _, _ ->
@@ -275,7 +278,7 @@ class ExpensesActivity : Activity() {
             val caption = TextView(this).apply {
                 text = label
                 textSize = 12f
-                setTextColor(getColor(R.color.text_secondary))
+                setTextColor(Theme.color(this@ExpensesActivity, R.attr.textSecondary))
                 setPadding(0, dp(8), 0, 0)
             }
             val input = EditText(this).apply {
@@ -291,7 +294,7 @@ class ExpensesActivity : Activity() {
         val outField = field("Выход, ₽ за 1 млн", current.output)
         val cacheField = field("Чтение из кэша, ₽ за 1 млн", current.cacheRead)
 
-        AlertDialog.Builder(this, R.style.Theme_Hermes_Dialog)
+        AlertDialog.Builder(this, Theme.dialogRes(this@ExpensesActivity))
             .setTitle(model)
             .setView(container)
             .setPositiveButton("Сохранить") { _, _ ->

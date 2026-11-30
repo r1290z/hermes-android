@@ -25,13 +25,13 @@ class DailyChart @JvmOverloads constructor(
     private var bars: List<Bar> = emptyList()
     private var peak = 0.0
 
-    private val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = context.getColor(R.color.accent) }
-    private val emptyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = context.getColor(R.color.divider) }
+    private val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Theme.color(context, R.attr.accentColor) }
+    private val emptyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Theme.color(context, R.attr.dividerColor) }
     private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.text_secondary)
+        color = Theme.color(context, R.attr.textSecondary)
         textSize = 10f * resources.displayMetrics.scaledDensity
     }
-    private val todayPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = context.getColor(R.color.accent) }
+    private val todayPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Theme.color(context, R.attr.accentColor) }
 
     fun submit(data: List<Pair<String, Double>>) {
         bars = data.map { Bar(it.first, it.second) }

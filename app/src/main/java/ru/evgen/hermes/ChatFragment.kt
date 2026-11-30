@@ -676,7 +676,7 @@ class ChatFragment : Fragment() {
                 if (totalMessages > 0) totalMessages else transcript.size
             )
             textSize = 11f
-            setTextColor(requireContext().getColor(R.color.text_secondary))
+            setTextColor(Theme.color(requireContext(), R.attr.textSecondary))
         }
         searchResults.addView(scopeNote)
         if (transcriptLoading) return
@@ -709,12 +709,12 @@ class ChatFragment : Fragment() {
         val head = TextView(requireContext()).apply {
             text = formatTime(m.timestamp) + " · " + roleLabel(m)
             textSize = 11f
-            setTextColor(requireContext().getColor(R.color.text_secondary))
+            setTextColor(Theme.color(requireContext(), R.attr.textSecondary))
         }
         val body = TextView(requireContext()).apply {
             text = highlight(m.content, q)
             textSize = 13f
-            setTextColor(requireContext().getColor(R.color.text_primary))
+            setTextColor(Theme.color(requireContext(), R.attr.textPrimary))
             maxLines = 3
             ellipsize = android.text.TextUtils.TruncateAt.END
         }
@@ -1006,7 +1006,7 @@ class ChatFragment : Fragment() {
      */
     private fun confirmFile(picked: PendingFile) {
         val size = formatFileSize(picked.size)
-        AlertDialog.Builder(requireContext(), R.style.Theme_Hermes_Dialog)
+        AlertDialog.Builder(requireContext(), Theme.dialogRes(requireContext()))
             .setTitle(R.string.attach_file)
             .setMessage(getString(R.string.file_send_confirm, picked.name, size))
             .setPositiveButton(R.string.file_attach_only) { _, _ ->
@@ -1420,7 +1420,7 @@ class ChatFragment : Fragment() {
         val key = fileRowKey
         if (key != null) adapter.setUserFileNote(key, "📎 ${file.name} — $msg")
         status.text = msg
-        val retry = AlertDialog.Builder(requireContext(), R.style.Theme_Hermes_Dialog)
+        val retry = AlertDialog.Builder(requireContext(), Theme.dialogRes(requireContext()))
             .setTitle(R.string.retry)
             .setMessage("${file.name}: $msg")
             .setPositiveButton(R.string.retry) { _, _ ->
@@ -1865,7 +1865,7 @@ class ChatFragment : Fragment() {
             setSingleLine(true)
             setPadding(48, 32, 48, 32)
         }
-        AlertDialog.Builder(requireContext(), R.style.Theme_Hermes_Dialog)
+        AlertDialog.Builder(requireContext(), Theme.dialogRes(requireContext()))
             .setTitle(R.string.rename)
             .setView(field)
             .setPositiveButton(android.R.string.ok) { _, _ ->
@@ -1939,7 +1939,7 @@ class ChatFragment : Fragment() {
         scrolledUp = !atBottom
         if (scrolledUp) {
             btnDown.visibility = View.VISIBLE
-            btnDown.setColorFilter(requireContext().getColor(if (streaming) R.color.accent else R.color.text_secondary))
+            btnDown.setColorFilter(Theme.color(requireContext(), if (streaming) R.attr.accentColor else R.attr.textSecondary))
             btnDown.contentDescription =
                 getString(if (streaming) R.string.new_messages else R.string.scroll_down)
         } else {

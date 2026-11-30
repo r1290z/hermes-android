@@ -11,5 +11,5 @@
     android:paddingTop="14dp"
     android:paddingEnd="16dp"
     android:paddingBottom="14dp"
-    android:textColor="@color/accent"
+    android:textColor="?attr/accentColor"
     android:textSize="15sp" />

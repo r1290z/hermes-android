@@ -34,7 +34,7 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="1"
-            android:textColor="@color/text_primary"
+            android:textColor="?attr/textPrimary"
             android:textSize="14sp"
             android:textStyle="bold" />
 
@@ -45,7 +45,7 @@
             android:layout_marginTop="2dp"
             android:ellipsize="end"
             android:maxLines="2"
-            android:textColor="@color/text_secondary"
+            android:textColor="?attr/textSecondary"
             android:textSize="11sp" />
     </LinearLayout>
 
@@ -60,6 +60,6 @@
         android:paddingEnd="10dp"
         android:paddingBottom="6dp"
         android:text="@string/widget_new"
-        android:textColor="@color/accent"
+        android:textColor="?attr/accentColor"
         android:textSize="12sp" />
 </LinearLayout>

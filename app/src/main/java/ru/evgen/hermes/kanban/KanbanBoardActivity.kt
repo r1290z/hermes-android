@@ -24,6 +24,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import ru.evgen.hermes.R
+import ru.evgen.hermes.Theme
 
 /**
  * The board as tabs, not seven squeezed columns: a phone screen fits one
@@ -45,6 +46,9 @@ class KanbanBoardActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Palette before any view: colours resolve at inflation, so a theme set
+        // afterwards changes nothing.
+        Theme.apply(this)
         api = KanbanApi(this)
         setContentView(R.layout.activity_kanban)
 
@@ -155,7 +159,7 @@ class KanbanBoardActivity : Activity() {
                 setPadding(36, 12, 36, 12)
                 val active = col == selectedStatus
                 setTypeface(null, if (active) Typeface.BOLD else Typeface.NORMAL)
-                setTextColor(getColor(if (active) ru.evgen.hermes.R.color.bubble_user_text else ru.evgen.hermes.R.color.text_secondary))
+                setTextColor(Theme.color(this@KanbanBoardActivity, if (active) ru.evgen.hermes.R.attr.bubbleUserText else ru.evgen.hermes.R.attr.textSecondary))
                 setBackgroundResource(if (active) R.drawable.bg_chip_active else R.drawable.bg_chip)
                 val lp = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -194,7 +198,7 @@ class KanbanBoardActivity : Activity() {
             hint = getString(R.string.kanban_token_hint)
             setPadding(48, 32, 48, 32)
         }
-        AlertDialog.Builder(this, R.style.Theme_Hermes_Dialog)
+        AlertDialog.Builder(this, Theme.dialogRes(this@KanbanBoardActivity))
             .setTitle(R.string.kanban_token_title)
             .setMessage(R.string.kanban_token_message)
             .setView(field)
