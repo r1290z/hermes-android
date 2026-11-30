@@ -52,4 +52,17 @@ class PaletteTest {
         assertEquals("tokyo", Theme.Palette.TOKYO_NIGHT.id)
         assertEquals("latte", Theme.Palette.LATTE.id)
     }
+
+    @Test
+    fun `the look is a separate axis with its own ids`() {
+        // Two looks now, and «clean» must be the fallback for an unknown id: a value
+        // saved by a future build must not leave the app without a look.
+        assertEquals(2, Theme.Look.values().size)
+        assertEquals(Theme.Look.CLEAN, Theme.Look.of(null))
+        assertEquals(Theme.Look.CLEAN, Theme.Look.of("nonsense"))
+        assertEquals(Theme.Look.RICING, Theme.Look.of("ricing"))
+        // Clean applies nothing (0), ricing applies a real style.
+        assertEquals(0, Theme.Look.CLEAN.style)
+        assertNotEquals(0, Theme.Look.RICING.style)
+    }
 }

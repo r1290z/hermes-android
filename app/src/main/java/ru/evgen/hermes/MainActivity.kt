@@ -38,12 +38,15 @@ class MainActivity : FragmentActivity(), SessionsFragment.Host, ChatFragment.Hos
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Order matters, and it was wrong: the crash handler has to be installed
+        // BEFORE the theme is applied. A theme that fails to apply crashed the app
+        // with nothing in «Лог и падения», because the handler that records it was
+        // registered a line later.
+        CrashLog.install(this)
+        Diag.init(this)
         // Palette before any view: colours resolve at inflation, so a theme set
         // afterwards changes nothing.
         Theme.apply(this)
-        // First, before any of our code can throw: a crash with no trace is a crash
-        // that costs a version to diagnose (and three were spent that way).
-        CrashLog.install(this)
         // Insurance, not decoration. The widgets page shipped a blocking HTTP call on
         // the UI thread and Android killed the app for it (NetworkOnMainThreadException)
         // with nothing in the log to say why. StrictMode now names that class of bug in
@@ -330,6 +333,28 @@ class MainActivity : FragmentActivity(), SessionsFragment.Host, ChatFragment.Hos
     }
 
     /**
+     * Restarts the app with the new theme.
+     *
+     * Deliberately not `recreate()`: that call destroys and rebuilds the activity in
+     * the middle of the very touch that asked for it, and on a themed restart it
+     * crashed for the user when a palette or look was chosen. Relaunching the task
+     * (`CLEAR_TOP` + `finish()`) gives the same visible result — the app comes back
+     * repainted — without restoring fragments and a ViewPager2 whose state was saved
+     * mid-dialog.
+     */
+    private fun relaunch() {
+        val intent = Intent(this, MainActivity::class.java).apply {
+            addFlags(
+                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_NO_ANIMATION
+            )
+        }
+        startActivity(intent)
+        finish()
+    }
+
+    /**
      * The palette picker.
      *
      * Three themes, from Oma Launcher's own TOML palettes. Each row carries a colour
@@ -353,7 +378,7 @@ class MainActivity : FragmentActivity(), SessionsFragment.Host, ChatFragment.Hos
                     // A placed home-screen widget draws from its own static drawables,
                     // so it has to be told to repaint in the new palette.
                     HermesWidget.refresh(this)
-                    recreate()
+                    relaunch()
                 }
             )
         }
@@ -362,7 +387,7 @@ class MainActivity : FragmentActivity(), SessionsFragment.Host, ChatFragment.Hos
                 Theme.clear(this)
                 Diag.log("theme", "палитра по системе")
                 HermesWidget.refresh(this)
-                recreate()
+                relaunch()
             })
         }
         // Look comes second: the colours decide the mood, the look decides whether the
@@ -401,7 +426,7 @@ class MainActivity : FragmentActivity(), SessionsFragment.Host, ChatFragment.Hos
                 Theme.chooseLook(this, look)
                 Diag.log("theme", "рисовка: " + look.id)
                 HermesWidget.refresh(this)
-                recreate()
+                relaunch()
             }
         }
         Sheet.show(

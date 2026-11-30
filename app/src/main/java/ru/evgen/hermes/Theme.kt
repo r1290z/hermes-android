@@ -140,11 +140,42 @@ object Theme {
         // `windowIsFloating=true` and a 78% minimum width, so the activity itself
         // became a floating, inset window — "окно больше не во весь экран". Dialogs
         // get their palette from [dialogRes] at the point they are built.
-        activity.setTheme(current(activity).style)
-        // The look is an overlay of custom attributes only (radius, stroke, label
-        // font) — it cannot touch window arguments, so it is safe here.
-        val look = currentLook(activity)
-        if (look.style != 0) activity.theme.applyStyle(look.style, true)
+        val palette = runCatching { current(activity) }.getOrElse {
+            Diag.log("theme", "палитра не прочиталась: ${it.javaClass.simpleName}")
+            Palette.RISTRETTO
+        }
+        val look = runCatching { currentLook(activity) }.getOrElse {
+            Diag.log("theme", "рисовка не прочиталась: ${it.javaClass.simpleName}")
+            Look.CLEAN
+        }
+        // A theme that fails to apply must never cost the user the app — and it must
+        // never be silent. First try the chosen palette + look; on any failure fall
+        // back to the plain palette and forget the look, so the next start is clean
+        // instead of crashing again in the same place.
+        val applied = runCatching {
+            activity.setTheme(palette.style)
+            if (look.style != 0) activity.theme.applyStyle(look.style, true)
+        }
+        if (applied.isFailure) {
+            val e = applied.exceptionOrNull()
+            Diag.log(
+                "theme",
+                "тема не применилась (${palette.id}/${look.id}): " +
+                    "${e?.javaClass?.simpleName}: ${e?.message}"
+            )
+            runCatching {
+                activity.setTheme(Palette.RISTRETTO.style)
+                if (look.id != Look.CLEAN.id) clearLook(activity)
+            }.onFailure {
+                Diag.log("theme", "даже базовая тема не встала: ${it.javaClass.simpleName}")
+            }
+        }
+    }
+
+    /** Forgets the look, keeping the palette: the escape hatch after a bad apply. */
+    fun clearLook(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .remove(KEY_LOOK).apply()
     }
 
     /** The chosen look, defaulting to the flat one. */

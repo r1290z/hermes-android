@@ -51,6 +51,10 @@
     <style name="Theme.Hermes.Look.Ricing" parent="Theme.Hermes.Look">
         <item name="cardRadius">4dp</item>
         <item name="cardStrokeWidth">1dp</item>
+        <!-- A 1dp stroke in transparent draws nothing, which would have looked like
+             the look silently did not work. The divider colour is the hairline every
+             Oma tile carries. -->
+        <item name="cardStroke">?attr/dividerColor</item>
         <item name="labelFont">monospace</item>
     </style>
 
