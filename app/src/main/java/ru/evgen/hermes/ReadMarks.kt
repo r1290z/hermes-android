@@ -45,6 +45,25 @@ object ReadMarks {
     }
 
     /**
+     * Everything the notifications card shows is now read.
+     *
+     * Written per session rather than as a single "read everything up to now" stamp:
+     * the count-based marker is what the list and the card both consult, so a bulk
+     * clear has to move every one of them, or the card would empty and the list would
+     * keep its dots.
+     */
+    fun markAllRead(context: Context, sessions: List<Session>): Int {
+        val editor = prefs(context).edit()
+        var count = 0
+        for (session in sessions) {
+            editor.putInt(KEY_COUNT + session.id, session.messageCount)
+            count++
+        }
+        editor.apply()
+        return count
+    }
+
+    /**
      * The chat screen says "this session was on screen"; the list, which owns the
      * fresh message count, turns that into a marker on its next load. Storing an id
      * instead of a count keeps the write cheap and avoids an extra request from the

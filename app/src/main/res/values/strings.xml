@@ -212,4 +212,5 @@
     <string name="export_failed">Не удалось выгрузить переписку</string>
     <string name="capabilities">Возможности</string>
     <string name="capabilities_search">Поиск по названию и описанию</string>
+    <string name="notif_clear_all">Прочитать все</string>
 </resources>

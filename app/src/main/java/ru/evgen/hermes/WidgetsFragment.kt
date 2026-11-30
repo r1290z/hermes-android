@@ -57,6 +57,10 @@ class WidgetsFragment : Fragment(R.layout.fragment_widgets) {
     private var unread = -1
     private var total = -1
     private var running = -1
+    /** Sessions with something new, newest first — what the notifications card draws. */
+    private var alerts: List<Session> = emptyList()
+    /** «ещё N» toggled: show every row instead of the first [ALERTS_COLLAPSED]. */
+    private var alertsExpanded = false
     private var update: UpdateChecker.Info? = null
     private var balance: Widgets.Balance? = null
     /** The balance plugin is optional: when it is not installed, the tile is absent. */
@@ -213,6 +217,7 @@ class WidgetsFragment : Fragment(R.layout.fragment_widgets) {
             total = rows.size
             unread = rows.count { it.unread }
             running = rows.count { it.running }
+            alerts = Unread.sessions(rows)
         }
         if (s.offline && s.sessions == null) {
             showStatus("Нет связи с сервером")
@@ -235,6 +240,8 @@ class WidgetsFragment : Fragment(R.layout.fragment_widgets) {
     private fun render() {
         tiles.removeAllViews()
         if (!isAdded) return
+
+        renderAlerts()
 
         if (update != null) {
             val info = update!!
@@ -350,6 +357,68 @@ class WidgetsFragment : Fragment(R.layout.fragment_widgets) {
 
     private fun clock(seconds: Long): String =
         if (seconds <= 0) "—" else SimpleDateFormat("HH:mm", Locale.US).format(Date(seconds * 1000))
+
+    /**
+     * The notifications card.
+     *
+     * Lives on the page rather than on a screen of its own: an inbox that needs a
+     * navigation step to be read is an inbox nobody opens. Collapsed it shows the
+     * newest four — enough to see whether anything matters — and «ещё N» expands it in
+     * place. «Прочитать все» writes the read marker for every listed session and
+     * redraws without a network round trip, since the state is local.
+     */
+    private fun renderAlerts() {
+        if (alerts.isEmpty()) return
+        val card = LayoutInflater.from(requireContext())
+            .inflate(R.layout.widget_notifications, tiles, false)
+        val title = card.findViewById<TextView>(R.id.notifTitle)
+        title.text = "Уведомления · " + alerts.size
+
+        val list = card.findViewById<LinearLayout>(R.id.notifList)
+        val shown = if (alertsExpanded) alerts else alerts.take(ALERTS_COLLAPSED)
+        for (session in shown) list.addView(alertRow(list, session))
+
+        val more = card.findViewById<TextView>(R.id.notifMore)
+        val hidden = Unread.hidden(alerts.size, ALERTS_COLLAPSED)
+        if (hidden > 0 || alertsExpanded) {
+            more.visibility = View.VISIBLE
+            more.text = if (alertsExpanded) "Свернуть" else "ещё $hidden"
+            more.setOnClickListener {
+                alertsExpanded = !alertsExpanded
+                render()
+            }
+        }
+
+        card.findViewById<TextView>(R.id.notifClear).setOnClickListener {
+            val cleared = ReadMarks.markAllRead(requireContext(), alerts)
+            Diag.log("notif", "прочитано всё: $cleared сеансов")
+            alerts = emptyList()
+            unread = 0
+            Toast.makeText(
+                requireContext(),
+                if (cleared > 0) "Отмечено прочитанным: $cleared" else "Нечего отмечать",
+                Toast.LENGTH_SHORT
+            ).show()
+            render()
+        }
+
+        tiles.addView(card)
+    }
+
+    /** One row: dot, session name, when, and the line that came in. */
+    private fun alertRow(parent: LinearLayout, session: Session): View {
+        val row = LayoutInflater.from(requireContext())
+            .inflate(R.layout.item_notification, parent, false)
+        row.findViewById<TextView>(R.id.notifName).text = session.title
+        row.findViewById<TextView>(R.id.notifWhen).text = Unread.whenText(session.lastActive)
+        row.findViewById<TextView>(R.id.notifPreview).text = Unread.line(session)
+        row.setOnClickListener {
+            // Opening the chat marks it read through the same path the list uses, so
+            // the card and the dots can never disagree.
+            (activity as? MainActivity)?.onOpenChat(session.id, session.title)
+        }
+        return row
+    }
 
     private fun money(): String {
         val u = today ?: return "…"
@@ -498,4 +567,9 @@ class WidgetsFragment : Fragment(R.layout.fragment_widgets) {
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private companion object {
+        /** Rows before «ещё N»: the card must not push the tiles off the screen. */
+        const val ALERTS_COLLAPSED = 4
+    }
 }
