@@ -86,6 +86,20 @@ class HermesWidget : AppWidgetProvider() {
                 R.id.widgetDot, if (running > 0) android.view.View.VISIBLE else android.view.View.GONE
             )
 
+            // Colours are set here, not in the layout.
+            //
+            // Two reasons, both learned the hard way: a RemoteViews layout cannot
+            // resolve `?attr/…` at all (the widget renders blank or throws), and a
+            // plain `@color/…` would pin the widget to one palette while the app
+            // switched themes. Setting the ints programmatically keeps the widget in
+            // the palette the user chose.
+            val palette = Theme.current(context)
+            views.setInt(R.id.widgetRoot, "setBackgroundResource", palette.widgetBg)
+            views.setInt(R.id.widgetDot, "setBackgroundResource", palette.widgetDot)
+            views.setTextColor(R.id.widgetTitle, Theme.color(context, R.attr.textPrimary))
+            views.setTextColor(R.id.widgetBody, Theme.color(context, R.attr.textSecondary))
+            views.setTextColor(R.id.widgetNew, Theme.color(context, R.attr.accentColor))
+
             views.setOnClickPendingIntent(R.id.widgetRoot, open(context, null))
             views.setOnClickPendingIntent(R.id.widgetNew, open(context, NEW_SESSION))
             return views

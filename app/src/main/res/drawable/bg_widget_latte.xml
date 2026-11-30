@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The home-screen widget's card, one file per palette.
+     RemoteViews is inflated in ANOTHER process (the launcher), under the launcher's
+     theme — so an app theme attribute like ?attr/cardBg cannot resolve there and the
+     widget came out broken. The palette hex is duplicated here on purpose: it is the
+     only way a widget can look like the app it belongs to. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#ffffff" />
+    <corners android:radius="18dp" />
+    <stroke android:width="1dp" android:color="#dce0e8" />
+</shape>

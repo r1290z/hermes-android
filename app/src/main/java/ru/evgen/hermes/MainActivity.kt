@@ -350,6 +350,9 @@ class MainActivity : FragmentActivity(), SessionsFragment.Host, ChatFragment.Hos
                     if (palette == current && Theme.isChosen(this)) return@Item
                     Theme.choose(this, palette)
                     Diag.log("theme", "выбрана палитра " + palette.id)
+                    // A placed home-screen widget draws from its own static drawables,
+                    // so it has to be told to repaint in the new palette.
+                    HermesWidget.refresh(this)
                     recreate()
                 }
             )
@@ -358,6 +361,7 @@ class MainActivity : FragmentActivity(), SessionsFragment.Host, ChatFragment.Hos
             items.add(Sheet.Item("Как в системе", "светлая днём, тёмная ночью") {
                 Theme.clear(this)
                 Diag.log("theme", "палитра по системе")
+                HermesWidget.refresh(this)
                 recreate()
             })
         }

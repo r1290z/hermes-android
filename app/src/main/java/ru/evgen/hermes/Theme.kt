@@ -25,6 +25,10 @@ object Theme {
         val style: Int,
         val dialog: Int,
         val sheet: Int,
+        /** Static drawables for RemoteViews: resolved in the launcher's process, so
+         *  they cannot use theme attributes and are duplicated per palette. */
+        val widgetBg: Int,
+        val widgetDot: Int,
         /** For the swatch strip in the picker: background, card, accent, text. */
         val swatch: IntArray
     ) {
@@ -33,6 +37,7 @@ object Theme {
             R.style.Theme_Hermes_Palette_Ristretto,
             R.style.Theme_Hermes_Dialog_Ristretto,
             R.style.Theme_Hermes_Sheet_Ristretto,
+            R.drawable.bg_widget_ristretto, R.drawable.dot_widget_ristretto,
             intArrayOf(0xFF211B1B.toInt(), 0xFF2C2525.toInt(), 0xFFF38D70.toInt(), 0xFFE6D9DB.toInt())
         ),
         TOKYO_NIGHT(
@@ -40,6 +45,7 @@ object Theme {
             R.style.Theme_Hermes_Palette_TokyoNight,
             R.style.Theme_Hermes_Dialog_TokyoNight,
             R.style.Theme_Hermes_Sheet_TokyoNight,
+            R.drawable.bg_widget_tokyo, R.drawable.dot_widget_tokyo,
             intArrayOf(0xFF1A1B26.toInt(), 0xFF1F2335.toInt(), 0xFF7AA2F7.toInt(), 0xFFC0CAF5.toInt())
         ),
         LATTE(
@@ -47,6 +53,7 @@ object Theme {
             R.style.Theme_Hermes_Palette_Latte,
             R.style.Theme_Hermes_Dialog_Latte,
             R.style.Theme_Hermes_Sheet_Latte,
+            R.drawable.bg_widget_latte, R.drawable.dot_widget_latte,
             intArrayOf(0xFFE6E9EF.toInt(), 0xFFFFFFFF.toInt(), 0xFF1E66F5.toInt(), 0xFF4C4F69.toInt())
         );
 
@@ -56,6 +63,16 @@ object Theme {
 
     private const val PREFS = "hermes_theme"
     private const val KEY = "palette"
+
+    /** One themed context per palette, so resolving a colour allocates nothing. */
+    private val themed = HashMap<Palette, Context>()
+
+    private fun paletteContext(context: Context): Context = synchronized(themed) {
+        val palette = current(context)
+        themed.getOrPut(palette) {
+            android.view.ContextThemeWrapper(context.applicationContext, palette.style)
+        }
+    }
 
     /**
      * The chosen palette, or — when the user never chose — the one that matches the
@@ -97,9 +114,12 @@ object Theme {
      * survive one round of fixing.
      */
     fun apply(activity: Activity) {
-        val palette = current(activity)
-        activity.setTheme(palette.style)
-        activity.theme.applyStyle(palette.dialog, true)
+        // Only the window theme. Applying the DIALOG theme here as an overlay was a
+        // bug with a very visible symptom: a dialog theme carries
+        // `windowIsFloating=true` and a 78% minimum width, so the activity itself
+        // became a floating, inset window — "окно больше не во весь экран". Dialogs
+        // get their palette from [dialogRes] at the point they are built.
+        activity.setTheme(current(activity).style)
     }
 
     /** The dialog style for the current palette (for `AlertDialog.Builder(ctx, …)`). */
@@ -116,9 +136,14 @@ object Theme {
      */
     fun color(context: Context, attr: Int): Int {
         val value = TypedValue()
-        if (!context.theme.resolveAttribute(attr, value, true)) return 0
+        // Resolve against the PALETTE's theme, not whatever theme the caller happens
+        // to carry. An adapter, a service or a widget holds a plain application
+        // context whose theme is the manifest default — resolving there would pin
+        // every programmatic colour to Ristretto no matter what the user chose.
+        val source = paletteContext(context)
+        if (!source.theme.resolveAttribute(attr, value, true)) return 0
         return if (value.resourceId != 0) {
-            runCatching { context.resources.getColor(value.resourceId, context.theme) }
+            runCatching { source.resources.getColor(value.resourceId, source.theme) }
                 .getOrDefault(value.data)
         } else {
             value.data
