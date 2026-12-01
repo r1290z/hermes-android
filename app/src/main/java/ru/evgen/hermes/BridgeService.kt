@@ -99,6 +99,7 @@ class BridgeService : Service() {
                 }
                 if (poll.approvals.isNotEmpty()) {
                     for (a in poll.approvals) {
+                        Diag.log("bridge", "ждёт разрешения: ${a.cmd.take(60)}")
                         Notifications.showBridgeApproval(this, a.id, a.cmd, a.note)
                     }
                     // The host answers a poll that carries approvals at once, so
@@ -140,11 +141,16 @@ class BridgeService : Service() {
             client.result(command.id, -1, "", "нет ответа за ${command.timeoutS} с", took)
             return
         }
-        val firstLine = raw.substringBefore('\n').trim()
-        val exit = firstLine.toIntOrNull() ?: -1
-        val body = if (exit >= 0) raw.substringAfter('\n', "") else raw
+        // Shizuku hands back "<exit code>\n<output>" on success, but its own failures
+        // arrive as prose ("ошибка вызова: ..."). Reporting those as "нет shell-доступа"
+        // sent the reader to check Shizuku permissions for a binder failure — the
+        // reason has to be the text Shizuku actually gave.
+        val parsed = raw.substringBefore('\n').trim().toIntOrNull()
+        val exit = parsed ?: -1
+        val body = if (parsed != null) raw.substringAfter('\n', "") else ""
+        val err = if (parsed != null) "" else raw.trim()
         Diag.log("bridge", "«${command.cmd.take(60)}» → exit $exit, ${took} мс")
-        client.result(command.id, exit, body, if (exit >= 0) "" else "нет shell-доступа", took)
+        client.result(command.id, exit, body, err, took)
         updateCard("выполнено: ${command.cmd.take(40)}")
     }
 
