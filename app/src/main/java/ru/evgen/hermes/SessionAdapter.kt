@@ -52,8 +52,6 @@ class SessionAdapter(
         notifyDataSetChanged()
     }
 
-    fun rowAt(position: Int): Row? = rows.getOrNull(position)
-
     override fun getItemCount() = rows.size
 
     override fun getItemViewType(position: Int) = when (rows[position]) {

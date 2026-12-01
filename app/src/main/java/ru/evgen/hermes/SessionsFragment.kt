@@ -12,7 +12,6 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
-import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import kotlinx.coroutines.CoroutineScope
@@ -85,7 +84,10 @@ class SessionsFragment : Fragment(R.layout.fragment_sessions) {
         list.layoutManager = LinearLayoutManager(requireContext())
         list.adapter = adapter
         list.itemAnimator = null
-        attachSwipes()
+        // No row swipes: the gesture used to pin (and, before 7.3, delete) a
+        // session, and a careless swipe removed chats the user needed. Every
+        // action now lives in the long-press sheet, where it is named and
+        // confirmed; the list itself never changes under a stray finger.
 
         view.findViewById<View>(R.id.newSession).setOnClickListener { openChat(null) }
         view.findViewById<View>(R.id.btnKanban).setOnClickListener {
@@ -384,45 +386,12 @@ class SessionsFragment : Fragment(R.layout.fragment_sessions) {
         strip.parent.let { (it as? View)?.visibility = View.VISIBLE }
     }
 
-    // ── Swipes ────────────────────────────────────────────────────────────────
-
-    /** Right swipe pins (the only direction enabled — left goes to the pager
-     *  as page navigation; delete stays in the long-press menu). */
-    private fun attachSwipes() {
-        val callback = object : ItemTouchHelper.SimpleCallback(
-            0, ItemTouchHelper.END
-        ) {
-            override fun onMove(
-                recyclerView: RecyclerView,
-                viewHolder: RecyclerView.ViewHolder,
-                target: RecyclerView.ViewHolder
-            ): Boolean = false
-
-            override fun getMovementFlags(
-                recyclerView: RecyclerView,
-                viewHolder: RecyclerView.ViewHolder
-            ): Int {
-                // Headers and the "Продолжить" row are not swipeable.
-                if (adapter.rowAt(viewHolder.bindingAdapterPosition) !is SessionAdapter.Row.Item) {
-                    return 0
-                }
-                return super.getMovementFlags(recyclerView, viewHolder)
-            }
-
-            override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {
-                val row = adapter.rowAt(viewHolder.bindingAdapterPosition)
-                val session = (row as? SessionAdapter.Row.Item)?.session ?: run {
-                    adapter.notifyItemChanged(viewHolder.bindingAdapterPosition)
-                    return
-                }
-                scope.launch {
-                    withContext(Dispatchers.IO) { api.setPinned(session.id, !session.pinned) }
-                    load(force = true)
-                }
-            }
-        }
-        ItemTouchHelper(callback).attachToRecyclerView(list)
-    }
+    // ── Actions ───────────────────────────────────────────────────────────────
+    // The session list has no swipe gestures at all. A row swipe here used to
+    // pin (END) and, before the pager landed, delete (START) — with the row
+    // already swept off screen, a confirmation came too late to feel like one.
+    // Long-press is the single entry point: it names every action and every
+    // destructive one asks again.
 
     private fun showActions(session: Session) {
         val pinLabel = getString(if (session.pinned) R.string.unpin else R.string.pin)
