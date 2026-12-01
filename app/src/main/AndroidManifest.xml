@@ -146,6 +146,24 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
+        <!-- The phone-side bridge: polls the host for shell commands and runs
+             them through Shizuku. dataSync because the work is a queue drain,
+             not media or location. -->
+        <service
+            android:name=".BridgeService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <receiver
+            android:name=".BridgeApprovalReceiver"
+            android:exported="false" />
+
+        <activity
+            android:name=".BridgeActivity"
+            android:exported="false"
+            android:label="Мост к телефону"
+            android:theme="@style/Theme.Hermes" />
+
         <!-- Shizuku's binder handshake. Required for checkSelfPermission /
              requestPermission / bindUserService to work at all; without it every
              call throws and the update silently falls back to the installer. -->

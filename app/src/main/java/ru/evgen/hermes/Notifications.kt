@@ -41,6 +41,9 @@ object Notifications {
     const val ID_STATUS = 1001
     const val ID_SUMMARY = 1000
     const val ID_REQUEST_BASE = 2000
+
+    /** Approvals for the phone bridge sit in their own range, away from chat cards. */
+    const val ID_BRIDGE_BASE = 4000
     const val ID_ERROR_BASE = 3000
 
     /** Answers stack under one header instead of filling the shade one card each. */
@@ -340,6 +343,42 @@ object Notifications {
 
     fun cancelRequest(context: Context, notificationId: Int) =
         NotificationManagerCompat.from(context).cancel(notificationId)
+
+    /**
+     * A command the bridge will not run until a human says so.
+     *
+     * The whole command is shown, not a summary: "разрешить" for something the
+     * user cannot read is a rubber stamp, and the host has already decided this
+     * one changes state (`pm install`, `settings put`, `rm`, `input` …).
+     */
+    fun showBridgeApproval(context: Context, commandId: String, command: String, note: String?) {
+        val id = bridgeApprovalId(commandId)
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or
+            (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0)
+        fun action(actionName: String, request: Int): PendingIntent {
+            val intent = Intent(context, BridgeApprovalReceiver::class.java).apply {
+                action = actionName
+                putExtra(BridgeApprovalReceiver.EXTRA_ID, commandId)
+            }
+            return PendingIntent.getBroadcast(context, request + id, intent, flags)
+        }
+        val builder = NotificationCompat.Builder(context, BridgeService.CH_APPROVAL)
+            .setSmallIcon(R.drawable.ic_notify)
+            .setContentTitle("Команда на телефоне ждёт разрешения")
+            .setContentText(command)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(
+                command + (note?.takeIf { it.isNotBlank() }?.let { "\n\n$it" } ?: "")
+            ))
+            .setAutoCancel(true)
+            .setCategory(NotificationCompat.CATEGORY_CALL)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .addAction(0, "Разрешить", action(BridgeApprovalReceiver.ACTION_ALLOW, 900))
+            .addAction(0, "Отклонить", action(BridgeApprovalReceiver.ACTION_DENY, 901))
+        notify(context, id, builder.build())
+    }
+
+    /** Stable notification id for one command, so a repeated poll does not stack. */
+    fun bridgeApprovalId(commandId: String): Int = ID_BRIDGE_BASE + (commandId.hashCode() and 0x7FF)
 
     /**
      * One sample of each kind, for the «…» menu.

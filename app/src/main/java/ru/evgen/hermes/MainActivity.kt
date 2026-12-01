@@ -324,6 +324,10 @@ class MainActivity : FragmentActivity(), SessionsFragment.Host, ChatFragment.Hos
                     Toast.makeText(this, "Показал по одному каждого вида", Toast.LENGTH_SHORT).show()
                 },
                 Sheet.Item("Shizuku", shizuku) { explainShizuku() },
+                Sheet.Item(
+                    if (BridgePrefs.enabled(this)) "Мост к телефону: вкл" else "Мост к телефону: выкл",
+                    "агент выполняет команды на телефоне"
+                ) { BridgeActivity.open(this) },
                 Sheet.Item("Фоновая работа", "проверить ограничения системы") { checkBackgroundWork() },
                 Sheet.Item("Проверка установки", "что установлено и откуда") { checkInstallVerification() },
                 Sheet.Item("Лог и падения", "журнал и стек последнего сбоя") { showLog() },
