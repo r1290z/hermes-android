@@ -24,7 +24,7 @@ class BridgeClient(context: Context) {
 
     data class Approval(val id: String, val cmd: String, val note: String?)
 
-    data class Poll(val command: Command?, val approvals: List<Approval>)
+    data class Poll(val command: Command?, val approvals: List<Approval>, val stale: Boolean = false)
 
     /** Registers/refreshes this device and reports what the shell can do. */
     fun heartbeat(shizuku: String): Boolean {
@@ -156,7 +156,12 @@ class BridgeClient(context: Context) {
                     if (id.isEmpty()) continue
                     list += Approval(id, o.optString("cmd"), o.optString("note"))
                 }
-                Poll(cmd, list)
+                // A server that never mentions approvals is older than this app:
+                // its poll answers `{"command": null}` and nothing else, so a write
+                // waiting for a human is invisible and the agent just times out.
+                // Silence here cost an hour of hunting a notification that could
+                // never arrive, so the absence is reported as a fact.
+                Poll(cmd, list, stale = !root.has("approvals"))
             } catch (e: Exception) {
                 Poll(null, emptyList())
             }

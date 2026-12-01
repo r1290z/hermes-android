@@ -36,6 +36,9 @@ class BridgeService : Service() {
      *  instead of after the current long-poll window expires. */
     @Volatile private var nudge = false
 
+    /** Logged once per run of a stale server, not every poll — the loop is every few seconds. */
+    @Volatile private var warnedStale = false
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -92,6 +95,14 @@ class BridgeService : Service() {
                 if (!BridgePrefs.enabled(this)) break
 
                 val poll = client.poll(POLL_WAIT_S)
+                if (poll.stale && !warnedStale) {
+                    warnedStale = true
+                    Diag.log("bridge", "сервер не спрашивает подтверждений: шлюз работает со старой" +
+                        " версией моста — нужен перезапуск шлюза, иначе пишущие команды не дойдут")
+                    updateCard("сервер устарел — перезапусти шлюз")
+                } else if (!poll.stale) {
+                    warnedStale = false
+                }
                 val command = poll.command
                 if (command != null) {
                     run(command, client)

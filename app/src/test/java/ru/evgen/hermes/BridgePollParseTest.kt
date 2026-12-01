@@ -68,6 +68,19 @@ class BridgePollParseTest {
     }
 
     @Test
+    fun `a host that never mentions approvals is flagged as stale`() {
+        // Exactly what a gateway running an old copy of the plugin answers. The
+        // command still runs, so nothing looks broken — but a write waiting for a
+        // human can never reach the phone, and only this flag says so.
+        val old = BridgeClient.parsePoll("""{"command":null}""")
+        assertTrue(old.stale)
+        val current = BridgeClient.parsePoll("""{"command":null,"approvals":[]}""")
+        assertTrue(!current.stale)
+        // Garbage is not evidence of an old server: the loop must not cry wolf.
+        assertTrue(!BridgeClient.parsePoll("not json").stale)
+    }
+
+    @Test
     fun `a missing timeout falls back to the default`() {
         val poll = BridgeClient.parsePoll("""{"command":{"id":"r1","cmd":"ls"}}""")
         assertEquals(60, poll.command!!.timeoutS)
