@@ -8,11 +8,35 @@
     android:paddingEnd="16dp"
     android:paddingBottom="6dp">
 
+    <!-- Photos first, caption under them: the picture is what the message is
+         about, and Telegram reads the same way. The strip is filled in code
+         because how many thumbnails there are is known only at bind time. -->
+    <LinearLayout
+        android:id="@+id/photos"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="end"
+        android:orientation="horizontal"
+        android:visibility="gone" />
+
+    <!-- The photo just picked from the gallery, before it is sent: a local Uri,
+         so it needs no network and no cache. -->
+    <ImageView
+        android:id="@+id/image"
+        android:layout_width="220dp"
+        android:layout_height="160dp"
+        android:layout_gravity="end"
+        android:layout_marginTop="4dp"
+        android:contentDescription="@string/attached_image"
+        android:scaleType="centerCrop"
+        android:visibility="gone" />
+
     <TextView
         android:id="@+id/text"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="end"
+        android:layout_marginTop="4dp"
         android:background="@drawable/bg_bubble_user"
         android:lineSpacingExtra="2dp"
         android:maxWidth="300dp"
@@ -23,16 +47,6 @@
         android:textColor="?attr/bubbleUserText"
         android:textSize="15sp"
         android:textIsSelectable="true" />
-
-    <ImageView
-        android:id="@+id/image"
-        android:layout_width="220dp"
-        android:layout_height="160dp"
-        android:layout_gravity="end"
-        android:layout_marginTop="4dp"
-        android:contentDescription="@string/attached_image"
-        android:scaleType="centerCrop"
-        android:visibility="gone" />
 
     <!-- Attachment line under the bubble: name and size only, no contents. -->
     <TextView

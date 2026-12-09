@@ -13,6 +13,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.HorizontalScrollView
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TableLayout
 import android.widget.TableRow
@@ -56,7 +57,10 @@ class ChatAdapter(
             override val time: Long = 0,
             /** Attachment line under the bubble: "name — 1.2 МБ"; display-only. */
             val fileName: String? = null,
-            val fileSize: Long = 0
+            val fileSize: Long = 0,
+            /** Photos the gateway stored for this turn (`@image:<path>` refs).
+             *  Paths, not bitmaps: the bytes come through the image cache. */
+            val photos: List<String> = emptyList()
         ) : Row()
         /** A compaction summary: one collapsed line, tap to read the full text. */
         data class Compacted(
@@ -261,7 +265,17 @@ class ChatAdapter(
         val key = if (m.id >= 0) "m${m.id}" else null
         return when {
             m.compacted -> Row.Compacted(key ?: "c${seq++}", m.content, time = time)
-            m.isUser -> Row.User(key ?: "u${seq++}", m.content, time = time)
+            m.isUser -> {
+                // The gateway writes the photo into the turn as `@image:<path>`;
+                // showing that line as text is the defect this row fixes.
+                val photos = ImageRef.paths(m.content).filter { ImageRef.isImage(it) }
+                Row.User(
+                    key ?: "u${seq++}",
+                    if (photos.isEmpty()) m.content else ImageRef.strip(m.content),
+                    time = time,
+                    photos = photos
+                )
+            }
             m.isTool -> Row.Tool(
                 key ?: "t${seq++}", m.toolName ?: "tool", firstLine(m.content), m.content, false, time
             )
@@ -463,15 +477,32 @@ class ChatAdapter(
     private inner class UserHolder(view: View) : RecyclerView.ViewHolder(view) {
         private val text: TextView = view.findViewById<TextView>(R.id.text)
         private val image: android.widget.ImageView = view.findViewById(R.id.image)
+        private val photos: LinearLayout = view.findViewById(R.id.photos)
         private val fileLine: TextView = view.findViewById(R.id.fileLine)
         private val time: TextView = view.findViewById(R.id.time)
         fun bind(row: Row.User) {
             text.text = row.text
+            // A photo-only turn keeps the bubble out of the way: an empty bubble
+            // under a picture is a grey rectangle with nothing in it.
+            text.visibility = if (row.text.isBlank()) View.GONE else View.VISIBLE
             if (row.image != null) {
                 image.setImageURI(row.image)
                 image.visibility = View.VISIBLE
             } else {
                 image.visibility = View.GONE
+            }
+            photos.removeAllViews()
+            if (row.photos.isEmpty()) {
+                photos.visibility = View.GONE
+            } else {
+                photos.visibility = View.VISIBLE
+                // One photo gets the full width of a bubble; several share it, or
+                // a two-photo message would be a column that runs off the screen.
+                val side = dp(if (row.photos.size == 1) 220 else 132)
+                val gap = dp(4)
+                row.photos.forEachIndexed { index, path ->
+                    addPhoto(photos, path, side, row.photos, if (index == row.photos.lastIndex) 0 else gap)
+                }
             }
             if (row.fileName != null) {
                 fileLine.text = if (row.fileSize >= 0) "📎 ${row.fileName} — ${formatSize(row.fileSize)}" else row.fileName
@@ -492,6 +523,41 @@ class ChatAdapter(
             else -> "$bytes Б"
         }
     }
+
+    /**
+     * One thumbnail in a transcript row.
+     *
+     * The path is a server path, so the bytes come through [ImageCache]: memory,
+     * then disk, then the gateway on a worker thread. The view is tagged with its
+     * path because a recycled holder may be asked for a different photo while the
+     * first one is still loading — the late answer must not paint the wrong row.
+     */
+    private fun addPhoto(
+        container: LinearLayout,
+        path: String,
+        side: Int,
+        siblings: List<String>,
+        marginEnd: Int
+    ) {
+        val view = ImageView(context).apply {
+            layoutParams = LinearLayout.LayoutParams(side, side).apply { this.marginEnd = marginEnd }
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            contentDescription = context.getString(R.string.attached_image)
+            // The chip's rounded outline is what makes a photo read as a card;
+            // clipToOutline cuts the bitmap to it without a bitmap mask.
+            setBackgroundResource(R.drawable.bg_chip)
+            clipToOutline = true
+            tag = path
+            setOnClickListener { PhotoActivity.open(context, path, siblings) }
+        }
+        container.addView(view)
+        val api = ApiClient.get(context)
+        ImageCache.loadAsync(context, path, side, side, { api.readDataUrl(it) }) { bitmap ->
+            if (bitmap != null && view.tag == path) view.setImageBitmap(bitmap)
+        }
+    }
+
+    private fun dp(value: Int): Int = (context.resources.displayMetrics.density * value).toInt()
 
     /** The grey "→ в поток" line: steering text is part of the running turn, so
      *  it reads as an annotation, not another message. */
@@ -606,9 +672,22 @@ class ChatAdapter(
             }
             blocks.removeAllViews()
             attachments.removeAllViews()
+            // Pictures the agent handed over are shown as pictures. A card that
+            // says «нажмите, чтобы открыть» made the user do the work twice: the
+            // file was already here, it just was not drawn.
+            val pictures = row.attachments.filter { ImageRef.isImage(it) }
+            if (pictures.isNotEmpty()) {
+                val strip = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+                attachments.addView(strip)
+                val side = dp(if (pictures.size == 1) 220 else 132)
+                val gap = dp(4)
+                pictures.forEachIndexed { index, path ->
+                    addPhoto(strip, path, side, pictures, if (index == pictures.lastIndex) 0 else gap)
+                }
+            }
             // Files first: a reply that exists only to hand over a file is usually
             // one line of text, and the card is what the user came for.
-            for (path in row.attachments) {
+            for (path in row.attachments.filterNot { ImageRef.isImage(it) }) {
                 val card = LayoutInflater.from(context)
                     .inflate(R.layout.item_attachment, attachments, false)
                 card.findViewById<TextView>(R.id.name).text = MediaTag.name(path)

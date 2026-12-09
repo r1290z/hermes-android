@@ -22,8 +22,8 @@ android {
         applicationId = "ru.evgen.hermes"
         minSdk = 24
         targetSdk = 34
-        versionCode = 76
-        versionName = "8.12.2"
+        versionCode = 77
+        versionName = "8.13.0"
     }
 
     signingConfigs {

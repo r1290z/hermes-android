@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The selected tab in a picker strip: a soft filled pill, not the accent
+     colour — an accent-filled chip next to eight others reads as a button among
+     buttons instead of "this one is active". -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="?attr/pressedColor" />
+    <corners android:radius="14dp" />
+</shape>

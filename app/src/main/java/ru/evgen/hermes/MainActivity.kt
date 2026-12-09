@@ -79,6 +79,10 @@ class MainActivity : FragmentActivity(), SessionsFragment.Host, ChatFragment.Hos
         pager.adapter = PageAdapter()
         pager.isUserInputEnabled = true
         clearLegacyProjectFilter()
+        // Two dots are meaningful in light mode, three are not; the strip hides
+        // instead of showing a dot that leads nowhere.
+        findViewById<View>(R.id.dots).visibility =
+            if (LightMode.enabled(this)) View.GONE else View.VISIBLE
         pager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
             override fun onPageSelected(position: Int) = renderDots(position)
         })
@@ -159,13 +163,15 @@ class MainActivity : FragmentActivity(), SessionsFragment.Host, ChatFragment.Hos
 
     // ── Swipe shell ───────────────────────────────────────────────────────────
 
-    /** Pages: 0 = widgets, 1 = sessions, 2 = chat. */
+    /** Pages: 0 = widgets, 1 = sessions, 2 = chat — or 0 = sessions, 1 = chat in
+     *  «лёгкий режим». The mapping lives in [LightMode] so every caller (page
+     *  adapter, session tap, back) agrees on which index is which. */
     private inner class PageAdapter : FragmentStateAdapter(this@MainActivity) {
-        override fun getItemCount() = 3
+        override fun getItemCount() = LightMode.pageCount(this@MainActivity)
         override fun createFragment(position: Int): Fragment = when (position) {
-            0 -> WidgetsFragment()
-            1 -> SessionsFragment()
-            else -> ChatFragment()
+            LightMode.chatPage(this@MainActivity) -> ChatFragment()
+            LightMode.sessionsPage(this@MainActivity) -> SessionsFragment()
+            else -> WidgetsFragment()
         }
     }
 
@@ -198,14 +204,14 @@ class MainActivity : FragmentActivity(), SessionsFragment.Host, ChatFragment.Hos
             pendingSessionId = id
             pendingSessionTitle = title
         }
-        pager.currentItem = 2
+        pager.currentItem = LightMode.chatPage(this)
     }
 
     override fun onOpenChat(id: String?, title: String?) = showChat(id, title)
 
     /** The chat's back button: to the sessions page, not out of the app. */
     override fun onChatBack() {
-        pager.currentItem = 1
+        pager.currentItem = LightMode.sessionsPage(this)
     }
 
     /** The session the chat should open with when its fragment is created —
@@ -249,7 +255,7 @@ class MainActivity : FragmentActivity(), SessionsFragment.Host, ChatFragment.Hos
 
     /** A widget tile asked for the sessions list. */
     fun openSessionsPage() {
-        pager.currentItem = 1
+        pager.currentItem = LightMode.sessionsPage(this)
     }
 
     /** A widget tile asked for the «…» menu (same sheet the toolbar opens). */
@@ -270,14 +276,23 @@ class MainActivity : FragmentActivity(), SessionsFragment.Host, ChatFragment.Hos
         }
     }
 
-    /** Back from page 1 or 2 goes to page 0 (widgets), not out of the app. */
+    /**
+     * Back goes one page left, then out of the app.
+     *
+     * In light mode the left edge is already the session list, so «back» from
+     * there means «leave» — the previous code walked to page 0 and stayed on it,
+     * which made the button dead in the only mode where it matters most.
+     */
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        if (::pager.isInitialized && pager.currentItem != 0) {
-            pager.currentItem = pager.currentItem - 1
-        } else {
-            super.onBackPressed()
+        if (::pager.isInitialized) {
+            val first = if (LightMode.enabled(this)) LightMode.sessionsPage(this) else 0
+            if (pager.currentItem != first) {
+                pager.currentItem = pager.currentItem - 1
+                return
+            }
         }
+        super.onBackPressed()
     }
 
     // ── The "…" menu ──────────────────────────────────────────────────────────
@@ -309,6 +324,11 @@ class MainActivity : FragmentActivity(), SessionsFragment.Host, ChatFragment.Hos
                 Sheet.Item("Оформление", "тема: " + Theme.current(this).label) {
                     showThemePicker()
                 },
+                Sheet.Item(
+                    if (LightMode.enabled(this)) "Лёгкий режим: вкл" else "Лёгкий режим: выкл",
+                    if (LightMode.enabled(this)) "только сеансы и чат — нажмите, чтобы вернуть виджеты"
+                    else "убрать страницу виджетов, оставить сеансы и чат"
+                ) { toggleLightMode() },
                 Sheet.Item(getString(R.string.expenses)) {
                     startActivity(Intent(this, ExpensesActivity::class.java))
                 },
@@ -626,6 +646,23 @@ class MainActivity : FragmentActivity(), SessionsFragment.Host, ChatFragment.Hos
         } else {
             Toast.makeText(this, "Фоновое наблюдение выключено", Toast.LENGTH_SHORT).show()
         }
+    }
+
+    /**
+     * Switches between two pages and three.
+     *
+     * The pager adapter's item count is fixed at construction, and a page change
+     * has to re-inflate it anyway — so this relaunches the task instead of trying
+     * to mutate a FragmentStateAdapter in place. Same reason as [relaunch]: a
+     * LiveData-less adapter that changes its own size loses every fragment it is
+     * currently holding, and ViewPager2 restores them from saved state on the way
+     * back in, which is where the old session resurrects itself.
+     */
+    private fun toggleLightMode() {
+        val on = !LightMode.enabled(this)
+        LightMode.set(this, on)
+        Diag.log("ui", "лёгкий режим: " + if (on) "вкл" else "выкл")
+        relaunch()
     }
 
     /**

@@ -157,6 +157,10 @@ class ChatFragment : Fragment() {
     private var pendingIndex = -1
     private var refreshScheduled = false
 
+    /** The emoji grid, built on first open: 1906 TextViews are not something to
+     *  inflate while the chat is still laying out. */
+    private var emojiHost: android.widget.FrameLayout? = null
+
     // Notification bookkeeping: the card is only useful when the screen is off,
     // and it must not survive the turn.
     private var resumed = true
@@ -357,6 +361,14 @@ class ChatFragment : Fragment() {
         attach.setOnClickListener { showAttachMenu() }
         mic.setOnClickListener { startSpeech() }
 
+        // Emoji live in a panel above the composer, not in a dialog: a dialog
+        // covers the field it is inserting into.
+        emojiHost = view.findViewById(R.id.emojiPanel)
+        view.findViewById<View>(R.id.btnEmoji).setOnClickListener { toggleEmoji() }
+        // Typing again means the keyboard is what the user wants: the grid would
+        // otherwise sit between the field and the keys and eat half the screen.
+        input.setOnFocusChangeListener { _, hasFocus -> if (hasFocus) hideEmoji() }
+
         input.addTextChangedListener(object : TextWatcher {
             override fun afterTextChanged(s: Editable?) {
                 updateSendState()
@@ -387,6 +399,51 @@ class ChatFragment : Fragment() {
      *  owns the pager and the back stack. */
     private fun goBackToList() {
         (activity as? Host)?.onChatBack()
+    }
+
+    // ── Emoji ─────────────────────────────────────────────────────────────────
+
+    /** Opens or closes the emoji grid, and takes the keyboard with it: the two
+     *  both want the bottom half of the screen and cannot both have it. */
+    private fun toggleEmoji() {
+        val host = emojiHost ?: return
+        if (host.visibility == View.VISIBLE) {
+            hideEmoji()
+            return
+        }
+        if (host.childCount == 0) {
+            host.addView(
+                EmojiPanel(requireContext()) { emoji -> insertEmoji(emoji) },
+                android.widget.FrameLayout.LayoutParams(
+                    android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                    android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+                )
+            )
+        }
+        val imm = requireContext()
+            .getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager
+        imm?.hideSoftInputFromWindow(input.windowToken, 0)
+        host.visibility = View.VISIBLE
+        Diag.log("ui", "пикер смайлов открыт")
+    }
+
+    private fun hideEmoji() {
+        val host = emojiHost ?: return
+        if (host.visibility == View.VISIBLE) host.visibility = View.GONE
+    }
+
+    /**
+     * Drops [emoji] where the caret is, not at the end of the field.
+     *
+     * An emoji is punctuation as often as it is a whole message: inserting at
+     * the end would move the cursor away from the word the user was typing.
+     */
+    private fun insertEmoji(emoji: String) {
+        val start = input.selectionStart.coerceAtLeast(0)
+        val end = input.selectionEnd.coerceAtLeast(start)
+        input.text.replace(start, end, emoji)
+        input.setSelection((start + emoji.length).coerceAtMost(input.text.length))
+        updateSendState()
     }
 
     // ── Composer draft ────────────────────────────────────────────────────────

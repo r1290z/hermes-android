@@ -273,6 +273,17 @@
         android:paddingBottom="4dp"
         android:visibility="gone" />
 
+    <!-- Emoji panel: a collapsible grid over the composer. Inserted here (in the
+         layout, above the input row) so it never covers the field being typed
+         into — Telegram puts it in the same place for the same reason. -->
+    <FrameLayout
+        android:id="@+id/emojiPanel"
+        android:layout_width="match_parent"
+        android:layout_height="260dp"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="8dp"
+        android:visibility="gone" />
+
     <!-- Composer: field + send. The send button is always there (grey when the
          field is empty) instead of appearing on the first keystroke — a control
          that appears is a control the thumb has to hunt for. -->
@@ -294,6 +305,17 @@
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/attach_image"
             android:src="@drawable/ic_attach"
+            android:tint="?attr/textSecondary" />
+
+        <!-- Emoji, between attach and mic: the three left-hand controls belong to
+             composing, and this one opens a panel instead of a picker dialog. -->
+        <ImageButton
+            android:id="@+id/btnEmoji"
+            android:layout_width="44dp"
+            android:layout_height="48dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/emoji"
+            android:src="@drawable/ic_emoji"
             android:tint="?attr/textSecondary" />
 
         <ImageButton

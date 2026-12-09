@@ -82,6 +82,8 @@
     <string name="attached_image">Картинка</string>
     <string name="remove_image">Убрать картинку</string>
     <string name="no_gallery">Нет приложения для выбора картинок</string>
+    <string name="emoji">Смайлы</string>
+    <string name="photo_failed">Фото не открылось</string>
     <string name="voice_input">Голосовой ввод</string>
     <string name="speech_unavailable">Распознавание речи недоступно</string>
     <string name="speech_prompt">Говори</string>

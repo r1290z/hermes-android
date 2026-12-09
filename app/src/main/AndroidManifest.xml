@@ -40,6 +40,13 @@
             </intent-filter>
         </activity>
 
+        <!-- Full-screen photo viewer. Not exported: only the transcript opens it,
+             and it reads files through the gateway, not from the outside. -->
+        <activity
+            android:name=".PhotoActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Hermes" />
+
         <activity
             android:name=".LoginActivity"
             android:configChanges="orientation|screenSize|keyboardHidden|uiMode"
