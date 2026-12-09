@@ -30,28 +30,20 @@ import kotlinx.coroutines.withContext
 class ModelPickerDialog(
     private val activity: Activity,
     providers: List<ApiClient.ModelProvider>,
-    private val current: String?,
+    current: String?,
     private val onPick: (String) -> Unit
 ) : AlertDialog.Builder(activity, Theme.dialogRes(activity)) {
 
-    private class Row(val isHeader: Boolean, val text: String, val slug: String, val provider: String)
-
-    private val allRows = buildList {
-        for (p in providers) {
-            if (!p.authenticated) continue
-            add(Row(true, "${p.name} (${p.models.size})", "", p.slug))
-            for (m in p.models.sorted()) add(Row(false, m, m, p.slug))
-        }
-    }
-    private var shown = allRows.toList()
+    private val choice = ModelChoice(providers, current)
     private var dialogRef: AlertDialog? = null
+    private var applyButton: android.widget.Button? = null
 
     private val adapter = object : BaseAdapter() {
-        override fun getCount() = shown.size
-        override fun getItem(position: Int) = shown[position]
+        override fun getCount() = choice.shown.size
+        override fun getItem(position: Int) = choice.shown[position]
         override fun getItemId(position: Int) = position.toLong()
         override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-            val row = shown[position]
+            val row = choice.shown[position]
             if (row.isHeader) {
                 return (convertView as? TextView ?: TextView(activity).apply {
                     setTypeface(typeface, Typeface.BOLD)
@@ -62,13 +54,19 @@ class ModelPickerDialog(
             val box = convertView as? CheckBox ?: CheckBox(activity).apply {
                 setPadding(64, 4, 32, 4)
                 textSize = 14f
+                // A CheckBox is clickable by default and eats the touch, so the
+                // list's own click never fired: the tick moved and the picker sat
+                // there. The tick is a marker of the pending choice now, not a
+                // control — the row is what you tap.
+                isClickable = false
+                isFocusable = false
             }
             box.text = row.text
-            box.isChecked = row.slug == current
+            box.isChecked = row.slug == choice.pending
             box.setOnCheckedChangeListener(null)
             return box
         }
-        override fun isEnabled(position: Int) = !shown[position].isHeader
+        override fun isEnabled(position: Int) = !choice.shown[position].isHeader
         override fun areAllItemsEnabled() = false
     }
 
@@ -79,7 +77,7 @@ class ModelPickerDialog(
             setSingleLine(true)
             setPadding(48, 24, 48, 24)
             addTextChangedListener(object : TextWatcher {
-                override fun afterTextChanged(s: Editable?) = filter(s?.toString().orEmpty().trim().lowercase())
+                override fun afterTextChanged(s: Editable?) = filter(s?.toString().orEmpty())
                 override fun beforeTextChanged(a: CharSequence?, x: Int, y: Int, z: Int) {}
                 override fun onTextChanged(a: CharSequence?, x: Int, y: Int, z: Int) {}
             })
@@ -92,29 +90,46 @@ class ModelPickerDialog(
         }
         setView(wrap)
         setNegativeButton(R.string.cancel, null)
+        // Ticking a row is not applying it: «Применить» is the only way out with a
+        // change, so a mis-tap on a 500-slug list costs nothing.
+        setPositiveButton(R.string.apply_choice, null)
         list.setOnItemClickListener { _, _, position, _ ->
-            val row = shown[position]
-            if (row.isHeader) return@setOnItemClickListener
-            onPick(row.slug)
-            dialogRef?.dismiss()
+            if (!choice.select(position)) return@setOnItemClickListener
+            adapter.notifyDataSetChanged()
+            refreshApply()
         }
     }
 
     override fun show(): AlertDialog {
         val dialog = create()
         dialogRef = dialog
+        dialog.setOnShowListener {
+            applyButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+            applyButton?.setOnClickListener {
+                val slug = choice.take() ?: return@setOnClickListener
+                onPick(slug)
+                dialog.dismiss()
+            }
+            refreshApply()
+        }
         dialog.show()
         return dialog
     }
 
+    /** «Применить» is live only when the ticked model differs from the current
+     *  one — pressing it to re-apply the same model is a round-trip that cannot
+     *  change anything. */
+    private fun refreshApply() {
+        applyButton?.isEnabled = choice.canApply()
+    }
+
     private fun filter(q: String) {
-        shown = if (q.isEmpty()) allRows else {
-            // Search keeps a provider's header only when one of its models matches.
-            val hits = allRows.filter { !it.isHeader && it.text.lowercase().contains(q) }
-            val providersOf = hits.map { it.provider }.toSet()
-            allRows.filter { !it.isHeader && it.provider in providersOf }
-        }
+        choice.filter(q)
         adapter.notifyDataSetChanged()
+        // The list is rebuilt under the ticks, so the button has to follow: a
+        // filter that hides the pending row must not leave «Применить» live with
+        // a model the user can no longer see.
+        refreshApply()
     }
 }
 
