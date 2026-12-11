@@ -820,18 +820,26 @@ class ApiClient private constructor(context: Context) {
         fun fail() = latch.countDown()
     }
 
+    /** `POST /api/webapp/socket-ticket` — the one-use ticket `/api/ws` is dialled with.
+     *
+     *  The body stays EMPTY. On current gateways a non-empty body means a *batch*
+     *  request (`{sockets:[…]}` / `{socket, count}`), and `{}` is refused with 400
+     *  — which the app reported as "Шлюз не выдал билет — проверь вход" although the
+     *  login was fine (that 400 is not an auth refusal, so it never reached the
+     *  server's auth log either: the ticket simply never came). See
+     *  `parse_socket_ticket_batch` in hermes_cli/web_session_sockets.py. */
     private fun socketTicket(): String? {
         val request = Request.Builder()
             .url("$base/api/webapp/socket-ticket?socket=gateway")
-            .post("{}".toRequestBody(JSON))
+            .post(ByteArray(0).toRequestBody(null))
             .build()
-        val raw = execute(request)
+        val (code, raw) = executeWithStatus(request)
         if (raw == null) {
-            Diag.log("ticket", "нет ответа (401/сеть)")
+            Diag.log("ticket", if (code > 0) "HTTP $code" else "нет сети")
             return null
         }
         val ticket = runCatching { JSONObject(raw).optString("ticket") }.getOrNull()
-        Diag.log("ticket", if (ticket.isNullOrEmpty()) "пустой билет" else "ok ${ticket.take(8)}…")
+        Diag.log("ticket", if (ticket.isNullOrEmpty()) "пустой билет (HTTP $code)" else "ok ${ticket.take(8)}…")
         return ticket?.ifEmpty { null }
     }
 
@@ -1623,16 +1631,18 @@ class ApiClient private constructor(context: Context) {
     /** Why the last [downloadTo] returned -1; null when it succeeded. */
     @Volatile var lastDownloadError: String? = null
 
-    private fun execute(request: Request): String? = try {
+    private fun execute(request: Request): String? = executeWithStatus(request).second
+
+    /** Body of a 2xx answer plus its HTTP code (0 when no answer arrived at all).
+     *  The code is what separates "session expired" from "the server refused this
+     *  request"; [execute] alone collapsed both into one silent null. */
+    private fun executeWithStatus(request: Request): Pair<Int, String?> = try {
         client.newCall(request).execute().use { response ->
-            when {
-                response.code == 302 || response.code == 401 -> null
-                response.isSuccessful -> response.body?.string()
-                else -> null
-            }
+            if (response.isSuccessful) response.code to response.body?.string()
+            else response.code to null
         }
     } catch (e: IOException) {
-        null
+        0 to null
     }
 
     companion object {
